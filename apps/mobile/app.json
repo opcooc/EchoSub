@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "EchoSub",
+    "slug": "echosub",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "echosub",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.echosub.app"
+    },
+    "android": {
+      "package": "com.echosub.app",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

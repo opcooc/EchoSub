@@ -1,0 +1,12 @@
+/*
+ * Tailwind CSS v4 entry for the EchoSub mobile app.
+ * - `uniwind` compiles utility classes to React Native styles.
+ * - `heroui-native/styles` provides the HeroUI Native default theme tokens
+ *   (light/dark via Uniwind.setTheme; default theme only — no custom colors or
+ *   custom tokens, per docs/design-ui.md §0.3 / §9).
+ */
+@import 'tailwindcss';
+@import 'uniwind';
+@import 'heroui-native/styles';
+
+@source './node_modules/heroui-native/lib';

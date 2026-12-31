@@ -1,0 +1,18 @@
+[package]
+name = "subtitle-asr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+subtitle-protocol = { path = "../subtitle-protocol" }
+serde = { workspace = true }
+
+[features]
+default = []
+# Test-only MockAsrEngine; never enabled in production builds.
+test-support = []
+
+[dev-dependencies]
+serde_json = { workspace = true }

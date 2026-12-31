@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-12-31",
+  "remoteOnly": true,
+  "sha256Policy": "Every entry carries the upstream LFS SHA256 / exact byte size; downloads are verified before being marked downloaded. Nothing is bundled in the installer.",
+  "regions": {
+    "global": ["huggingface", "modelscope", "hf-mirror"],
+    "cn": ["modelscope", "hf-mirror", "huggingface"]
+  },
+  "models": [
+    {
+      "id": "hy-mt3-streamrevise-q4_k_m",
+      "kind": "mt",
+      "name": "Hy-MT3-1.8B-StreamRevise Q4_K_M",
+      "description": "流式修订翻译主推模型（默认当前模型）：结合上一版译文做增量修订，适合实时字幕。",
+      "sizeBytes": 1133080672,
+      "quantization": "Q4_K_M",
+      "fileName": "Hy-MT3-1.8B-StreamRevise-Q4_K_M.gguf",
+      "sha256": "857a2c94c3026d19f4e207863182ccddc8cc5a8adabaee8ecca351b1a8947597",
+      "runtime": "llama.cpp",
+      "license": "Apache-2.0",
+      "defaultActive": true,
+      "sources": {
+        "huggingface": "https://huggingface.co/febilly/Hy-MT3-1.8B-StreamRevise-GGUF/resolve/main/Hy-MT3-1.8B-StreamRevise-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "qwen3-1.7b-q4_k_m",
+      "kind": "mt",
+      "name": "Qwen3-1.7B Q4_K_M",
+      "description": "通用翻译/润色备选，不依赖 StreamRevise 模板。",
+      "sizeBytes": 1107409472,
+      "quantization": "Q4_K_M",
+      "fileName": "Qwen3-1.7B-Q4_K_M.gguf",
+      "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+      "runtime": "llama.cpp",
+      "license": "Apache-2.0",
+      "defaultActive": false,
+      "sources": {
+        "huggingface": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+        "modelscope": "https://modelscope.cn/models/unsloth/Qwen3-1.7B-GGUF/resolve/master/Qwen3-1.7B-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "qwen2.5-1.5b-q4_k_m",
+      "kind": "mt",
+      "name": "Qwen2.5-1.5B-Instruct Q4_K_M",
+      "description": "通用翻译/润色备选，CPU 也能实时运行。",
+      "sizeBytes": 1117320736,
+      "quantization": "Q4_K_M",
+      "fileName": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+      "runtime": "llama.cpp",
+      "license": "Apache-2.0",
+      "defaultActive": false,
+      "sources": {
+        "huggingface": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "modelscope": "https://modelscope.cn/models/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/master/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+      }
+    },
+    {
+      "id": "tinyasr-lang-en",
+      "kind": "langpack",
+      "name": "tinyasr GGUF 语言包 · 英语（en/ru/uk）",
+      "description": "TinyASR GGUF 语音识别语言包（Q4_0，含 en/ru/uk 与 Silero VAD 权重），引擎需联网下载后离线使用。",
+      "sizeBytes": 42735040,
+      "quantization": "Q4_0",
+      "fileName": "tinyasr-en-ru-uk-q4_0.gguf",
+      "sha256": "fa6d7c140a25c94cab5e18c03753485dd247c9e77c0331978b0a4a6e646ae3ae",
+      "runtime": "tinyasr",
+      "license": "GPL-3.0",
+      "defaultActive": true,
+      "sources": {
+        "huggingface": "https://huggingface.co/amx-community/TinyASR-GGUF/resolve/main/tinyasr-en-ru-uk-q4_0.gguf"
+      }
+    },
+    {
+      "id": "tinyasr-lang-zh",
+      "kind": "langpack",
+      "name": "tinyasr GGUF 语言包 · 中文（zh）",
+      "description": "TinyASR GGUF 语音识别语言包（Q4_0，含 zh / zh-Hant 与 Silero VAD 权重），引擎需联网下载后离线使用。",
+      "sizeBytes": 54968032,
+      "quantization": "Q4_0",
+      "fileName": "tinyasr-zh-q4_0.gguf",
+      "sha256": "454eea47ce2dbbc803755cb979039c7aabccea8b41b76838354320cc6c434f7d",
+      "runtime": "tinyasr",
+      "license": "GPL-3.0",
+      "defaultActive": true,
+      "sources": {
+        "huggingface": "https://huggingface.co/amx-community/TinyASR-GGUF/resolve/main/tinyasr-zh-q4_0.gguf"
+      }
+    },
+    {
+      "id": "tinyasr-tinylid",
+      "kind": "langid",
+      "name": "TinyLID 语种识别模型（78 语种）",
+      "description": "TinyASR 内置 tinylid 的 4-bit Whisper-tiny 语种编码器（约 3.7 MiB，C API include/tinylid.h）：78 种语言自动识别，只监听 Silero VAD 检出的语音段（tinylid_set_vad / tinylid_speech），音乐、噪音与静音被排除。",
+      "sizeBytes": 3877996,
+      "quantization": "INT4",
+      "fileName": "tinylid.bin.gz",
+      "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+      "runtime": "tinyasr",
+      "license": "Apache-2.0",
+      "defaultActive": true,
+      "sources": {
+        "huggingface": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/tinylid.bin.gz",
+        "modelscope": "https://modelscope.cn/models/TelegramMessenger/TinyASR/resolve/master/models/tinylid.bin.gz"
+      }
+    },
+    {
+      "id": "qwen3-asr-0.6b-q8_0",
+      "kind": "asr",
+      "name": "Qwen3-ASR 0.6B Q8_0",
+      "description": "高配 ASR 轻量档（GGUF，与 llama.cpp 同栈），流式中英日识别。",
+      "sizeBytes": 804749536,
+      "quantization": "Q8_0",
+      "fileName": "Qwen3-ASR-0.6B-Q8_0.gguf",
+      "sha256": "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d",
+      "runtime": "llama.cpp",
+      "license": "Apache-2.0",
+      "defaultActive": false,
+      "sources": {
+        "huggingface": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf",
+        "modelscope": "https://modelscope.cn/models/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/master/Qwen3-ASR-0.6B-Q8_0.gguf"
+      }
+    },
+    {
+      "id": "qwen3-asr-1.7b-q8_0",
+      "kind": "asr",
+      "name": "Qwen3-ASR 1.7B Q8_0",
+      "description": "桌面高配 ASR（GGUF，与 llama.cpp 同栈），准确率优先。",
+      "sizeBytes": 2165035232,
+      "quantization": "Q8_0",
+      "fileName": "Qwen3-ASR-1.7B-Q8_0.gguf",
+      "sha256": "cd5f5ce9d7c9c03ff47d54d7f2726e63a39e61e3001640c5d08b6e4d3aed1e6d",
+      "runtime": "llama.cpp",
+      "license": "Apache-2.0",
+      "defaultActive": false,
+      "sources": {
+        "huggingface": "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/main/Qwen3-ASR-1.7B-Q8_0.gguf",
+        "modelscope": "https://modelscope.cn/models/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/master/Qwen3-ASR-1.7B-Q8_0.gguf"
+      }
+    },
+    {
+      "id": "whisper-tiny",
+      "kind": "asr",
+      "name": "Whisper Tiny (whisper.cpp)",
+      "description": "whisper.cpp 兜底模型（约 75 MB），无 Vulkan 设备或移动端使用。",
+      "sizeBytes": 77691713,
+      "quantization": "F16",
+      "fileName": "ggml-tiny.bin",
+      "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+      "runtime": "whisper.cpp",
+      "license": "MIT",
+      "defaultActive": false,
+      "sources": {
+        "huggingface": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"
+      }
+    },
+    {
+      "id": "whisper-base",
+      "kind": "asr",
+      "name": "Whisper Base (whisper.cpp)",
+      "description": "whisper.cpp 兜底模型（约 150 MB），比 tiny 更准但更慢。",
+      "sizeBytes": 147951465,
+      "quantization": "F16",
+      "fileName": "ggml-base.bin",
+      "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+      "runtime": "whisper.cpp",
+      "license": "MIT",
+      "defaultActive": false,
+      "sources": {
+        "huggingface": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
+      }
+    },
+    {
+      "id": "whisper-large-v3-turbo-q5_0",
+      "kind": "asr",
+      "name": "Whisper Large v3 Turbo Q5_0 (whisper.cpp)",
+      "description": "whisper.cpp 高质量兜底模型（约 550 MB），非真流式，延迟较高。",
+      "sizeBytes": 574041195,
+      "quantization": "Q5_0",
+      "fileName": "ggml-large-v3-turbo-q5_0.bin",
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "runtime": "whisper.cpp",
+      "license": "MIT",
+      "defaultActive": false,
+      "sources": {
+        "huggingface": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+      }
+    }
+  ]
+}

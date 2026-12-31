@@ -1,0 +1,13 @@
+[package]
+name = "subtitle-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+subtitle-protocol = { path = "../subtitle-protocol" }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

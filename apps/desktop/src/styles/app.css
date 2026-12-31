@@ -1,0 +1,340 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+/* ---------------------------------------------------------------------------
+ * Typography (Orca: Geist, 0.01em tracking, antialiased)
+ * ------------------------------------------------------------------------- */
+@theme {
+  --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono:
+    "SF Mono", SFMono-Regular, "Cascadia Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono",
+    ui-monospace, monospace;
+}
+
+/*
+ * Orca-aligned theme tokens.
+ * Unlayered on purpose: unlayered declarations override every `@layer` declaration, so these
+ * win over HeroUI's default theme in `@layer theme` without needing extra specificity.
+ * Palette source of truth: docs/orca-ui-reference.md (shadcn/zinc neutrals, status-only color).
+ */
+:root,
+.light,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Base canvas */
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+
+  /* Surfaces */
+  --surface: #ffffff;
+  --surface-foreground: #0a0a0a;
+  --surface-secondary: #f7f7f7;
+  --surface-secondary-foreground: #0a0a0a;
+  --surface-tertiary: #f0f0f0;
+  --surface-tertiary-foreground: #0a0a0a;
+  --overlay: #ffffff;
+  --overlay-foreground: #0a0a0a;
+
+  /* Muted content (kept >= 6:1 on canvas/surface for comfortable reading) */
+  --muted: #5c5c5c;
+
+  /* Neutral action + structure */
+  --default: #ececec;
+  --default-foreground: #171717;
+  --border: #d4d4d4;
+  --separator: #e0e0e0;
+
+  /* Form fields: 1px strong edge so inputs / radios / checkboxes stay visible on any surface */
+  --field-background: #ffffff;
+  --field-foreground: #0a0a0a;
+  --field-placeholder: #696969;
+  --field-border: #7a7a7a;
+  --field-border-width: 1px;
+
+  /* Accent = neutral primary (black button, white text) instead of HeroUI blue */
+  --accent: #171717;
+  --accent-foreground: #fafafa;
+  --focus: #6b6b6b;
+  --link: #171717;
+
+  /* Status colors are the only saturated hues */
+  --success: #147638;
+  --success-foreground: #ffffff;
+  --warning: #ca8a04;
+  --warning-foreground: #171717;
+  --danger: #e40014;
+  --danger-foreground: #ffffff;
+
+  /* Segmented controls (tabs indicator / selected tab text) */
+  --segment: #ffffff;
+  --segment-foreground: #171717;
+
+  /* Shape */
+  --radius: 0.625rem;
+  --field-radius: 0.5rem;
+
+  /* Chrome */
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0a0a0a;
+  --foreground: #f0f0f0;
+
+  --surface: #171717;
+  --surface-foreground: #f0f0f0;
+  --surface-secondary: #171717;
+  --surface-secondary-foreground: #f0f0f0;
+  --surface-tertiary: #262626;
+  --surface-tertiary-foreground: #f0f0f0;
+  --overlay: #171717;
+  --overlay-foreground: #f0f0f0;
+
+  --muted: #b8b8b8;
+
+  --default: #2c2c2c;
+  --default-foreground: #f0f0f0;
+  --border: rgba(255, 255, 255, 0.16);
+  --separator: rgba(255, 255, 255, 0.14);
+
+  --field-background: #1c1c1c;
+  --field-foreground: #f0f0f0;
+  --field-placeholder: #b8b8b8;
+  --field-border: rgba(255, 255, 255, 0.45);
+  --field-border-width: 1px;
+
+  --accent: #e5e5e5;
+  --accent-foreground: #171717;
+  --focus: #8a8a8a;
+  --link: #f0f0f0;
+
+  --success: #86efac;
+  --success-foreground: #0a0a0a;
+  --warning: #eab308;
+  --warning-foreground: #0a0a0a;
+  --danger: #ff6568;
+  --danger-foreground: #0a0a0a;
+
+  --segment: #2a2a2a;
+  --segment-foreground: #f0f0f0;
+
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+/* ---------------------------------------------------------------------------
+ * Base typography (Orca body: Geist stack, 0.01em tracking, antialiased)
+ * ------------------------------------------------------------------------- */
+html,
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  letter-spacing: 0.01em;
+}
+
+/* ---------------------------------------------------------------------------
+ * Orca `scrollbar-sleek` — global thin scrollbar tinted from the neutral tokens.
+ * (var(--muted) / var(--foreground) adapt automatically between light & dark.)
+ * ------------------------------------------------------------------------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 34%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 28%, transparent);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 0;
+  min-height: 28px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--muted) 48%, transparent);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: color-mix(in srgb, var(--foreground) 36%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+ * Component radius / contrast overrides (unlayered, targeting HeroUI BEM classes)
+ * Shapes follow Orca: buttons/fields 8px, cards/modals 12px, checkbox 4px, radio round.
+ * Focus rings are left to HeroUI (`--focus` is now neutral).
+ * ------------------------------------------------------------------------- */
+
+/* Buttons: 8px instead of HeroUI's rounded-3xl pill */
+.button {
+  border-radius: 0.5rem;
+}
+
+/* Cards: 12px radius; full-strength hairline edge + quiet shadow on the default surface only
+   (transparent / secondary / tertiary variants keep their own border/shadow rules). */
+.card {
+  border-radius: 0.75rem;
+}
+
+.card--default {
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
+}
+
+/* Modal dialog: ~12px (full-screen variant stays square) + visible edge in both themes */
+.modal__dialog:not(.modal__dialog--full) {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+/* Floating layers / alerts / tables: same restrained radii instead of HeroUI's
+   26–30px pills (tables styled as rounded cards). */
+.popover,
+.select__popover,
+.dropdown__popover,
+.alert {
+  border-radius: 0.75rem;
+}
+
+.tooltip {
+  border-radius: 0.5rem;
+}
+
+.table-root--primary {
+  border-radius: 0.75rem;
+}
+
+/* Form fields: 8px radius (matches --field-radius; explicit for clarity) */
+.input,
+.textarea,
+.select__trigger {
+  border-radius: 0.5rem;
+}
+
+/* Select trigger: keep the selected value on a single line. Long labels truncate
+   with an ellipsis instead of wrapping and stretching the control height. */
+.select__trigger {
+  white-space: nowrap;
+}
+
+.select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Radio: circular, 1px strong field border. Selected fill/dot come from --accent /
+   --accent-foreground via HeroUI's own `.radio[data-selected]` rules. */
+.radio__control {
+  border-radius: 9999px;
+  border-width: 1px;
+}
+
+/* Checkbox: 4px radius, 1px strong field border. Selected fill/check come from
+   --accent / --accent-foreground via HeroUI's own `.checkbox` rules. */
+.checkbox__control {
+  border-radius: 4px;
+  border-width: 1px;
+}
+
+.checkbox__control::before {
+  border-radius: 4px;
+}
+
+/* Switch: Orca track 36x20, checked track = foreground, unchecked = muted @ 40%,
+   thumb 14px in background color. Size variants keep proportional dimensions. */
+.switch {
+  --switch-control-bg: color-mix(in srgb, var(--muted) 70%, transparent);
+  --switch-control-bg-hover: color-mix(in srgb, var(--muted) 82%, transparent);
+  --switch-control-bg-pressed: color-mix(in srgb, var(--muted) 82%, transparent);
+  --switch-control-bg-checked: var(--foreground);
+  --switch-control-bg-checked-hover: color-mix(in srgb, var(--foreground) 88%, transparent);
+}
+
+.switch__control {
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+}
+
+.switch--sm .switch__control {
+  width: 2rem;
+  height: 1rem;
+  border-radius: 9999px;
+}
+
+.switch--lg .switch__control {
+  width: 3rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+}
+
+.switch__thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 9999px;
+  background-color: var(--background);
+  --switch-thumb-offset: calc(100% - 0.875rem - var(--spacing));
+}
+
+.switch--sm .switch__thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  --switch-thumb-offset: calc(100% - 0.75rem - var(--spacing));
+}
+
+.switch--lg .switch__thumb {
+  width: 1.25rem;
+  height: 1.25rem;
+  --switch-thumb-offset: calc(100% - 1.25rem - var(--spacing));
+}
+
+.switch[aria-checked="true"] .switch__thumb,
+.switch[data-selected="true"] .switch__thumb {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Tabs: segmented track 8px radius with 6px segments (not pill-shaped).
+   The secondary (underline) variant is intentionally left untouched. */
+.tabs:not(.tabs--secondary) > .tabs__list-container {
+  border-radius: 0.5rem;
+}
+
+.tabs:not(.tabs--secondary) .tabs__tab {
+  border-radius: 0.375rem;
+}
+
+.tabs:not(.tabs--secondary) .tabs__indicator {
+  border-radius: 0.375rem;
+}
+
+.tabs:not(.tabs--secondary) .tabs__tab[data-selected="true"] {
+  color: var(--foreground);
+}
+
+/* Chips stay pill-shaped (Orca badges are rounded-full) */
+.chip {
+  border-radius: 9999px;
+}
+
+/* Live page: toasts sit above the fixed SourceBar + control bar so action buttons
+   (start/stop/pause, 我说, overlay, pin) stay clickable while toasts are visible. */
+.toast-region--raised {
+  bottom: 13rem;
+}

@@ -1,0 +1,69 @@
+[package]
+name = "echosub-desktop"
+version = "0.1.0"
+description = "EchoSub desktop shell (Tauri v2) — real-time meeting subtitle translation"
+authors = ["EchoSub"]
+license = "LicenseRef-MITNC-1.0"
+edition = "2021"
+rust-version = "1.92"
+
+# The Tauri shell is deliberately excluded from the root workspace (see root
+# Cargo.toml) so the core crates stay fast and UI-independent.
+[workspace]
+
+[lib]
+# `_lib` suffix avoids a name clash between the lib and bin targets on Windows.
+name = "echosub_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+# --- Tauri core (tray icon is built in via the `tray-icon` feature) ---------
+tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
+
+# --- Cross-platform plugins --------------------------------------------------
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-deep-link = "2.6"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-fs = "2.8"
+tauri-plugin-notification = "2.8"
+tauri-plugin-clipboard-manager = "2.5"
+tauri-plugin-http = "2.10"
+tauri-plugin-log = "2.10"
+
+# --- Shared core crates (path deps, excluded from the root workspace) -------
+subtitle-protocol = { path = "../../../crates/subtitle-protocol" }
+subtitle-core = { path = "../../../crates/subtitle-core" }
+subtitle-storage = { path = "../../../crates/subtitle-storage" }
+subtitle-mt = { path = "../../../crates/subtitle-mt" }
+
+# --- General -----------------------------------------------------------------
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "fs", "io-util"] }
+# NOTE: `tokio-util` has no `sync` feature in 0.7.x — `CancellationToken` lives
+# in the always-compiled `tokio_util::sync` module.
+tokio-util = "0.7"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+log = "0.4"
+chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+fs2 = "0.4"
+# Platform credential stores for API keys (never written to SQLite in plain text).
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+
+# --- Desktop-only plugins ----------------------------------------------------
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-autostart = "2.7"
+tauri-plugin-window-state = "2.5"
+
+[features]
+# This feature is used for production builds or when a dev server is not specified, DO NOT REMOVE!!
+custom-protocol = ["tauri/custom-protocol"]

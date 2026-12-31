@@ -1,0 +1,346 @@
+name: Release Packages
+
+# 自动打包发布：推送 v* 标签（或手动触发并填写 tag）后，
+# 构建 Windows (NSIS/MSI)、macOS (Universal app + DMG)、Linux (AppImage/deb)
+# 以及 Android APK（Expo 移动端），并创建 Draft GitHub Release。
+#
+# 可选 macOS 签名/公证 Secrets（不配置也能出包，但会使用 ad-hoc 签名，Gatekeeper 会提示未验证）：
+#   APPLE_CERTIFICATE           base64 编码的 Developer ID Application .p12
+#   APPLE_CERTIFICATE_PASSWORD  .p12 密码
+#   APPLE_SIGNING_IDENTITY      如 "Developer ID Application: Your Name (TEAMID)"
+#   APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID  公证（notarization）凭据
+# 可选 Windows 代码签名 Secrets（tauri 官方支持）：
+#   WINDOWS_CERTIFICATE / WINDOWS_CERTIFICATE_PASSWORD / WINDOWS_CERTIFICATE_THUMBPRINT
+#
+# 注意：安装包不包含任何模型文件；首次启动会强制引导下载。
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0) — must match package version style"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "10"
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  # -------------------------------------------------------------------------
+  # 1) 基础校验：Rust 核心测试 + 桌面/移动端类型检查
+  # -------------------------------------------------------------------------
+  test:
+    name: Test & typecheck
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            apps/desktop/pnpm-lock.yaml
+            apps/mobile/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Desktop dependency install & typecheck
+        working-directory: apps/desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+
+      - name: Mobile dependency install & typecheck
+        working-directory: apps/mobile
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+
+  # -------------------------------------------------------------------------
+  # 2) 桌面端三平台打包
+  # -------------------------------------------------------------------------
+  build-desktop:
+    name: Build desktop (${{ matrix.name }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            name: windows-x64
+            artifact: echosub-windows-x64
+            build_args: "--bundles nsis,msi"
+            rust_targets: ""
+          - platform: macos-latest
+            name: macos-universal
+            artifact: echosub-macos-universal
+            # 通用二进制（Apple Silicon + Intel）；--bundles 只出 app 和 dmg
+            build_args: "--target universal-apple-darwin --bundles app,dmg"
+            rust_targets: "aarch64-apple-darwin x86_64-apple-darwin"
+          - platform: ubuntu-22.04
+            name: linux-x64
+            artifact: echosub-linux-x64
+            build_args: "--bundles appimage,deb"
+            rust_targets: ""
+    runs-on: ${{ matrix.platform }}
+    # macOS 未配置签名时使用 ad-hoc 签名，保证 Apple Silicon 可运行
+    env:
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Add macOS universal targets
+        if: matrix.rust_targets != ''
+        run: rustup target add ${{ matrix.rust_targets }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/desktop/src-tauri -> target"
+          key: ${{ matrix.name }}
+
+      # Linux (Tauri v2: webkit2gtk-4.1 / libsoup-3 / appindicator)
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file patchelf \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+            libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev libfuse2
+
+      # macOS：若配置了 Developer ID 证书则导入临时 keychain；否则用 APPLE_SIGNING_IDENTITY='-' ad-hoc 签名
+      - name: Import macOS signing certificate (optional)
+        if: runner.os == 'macOS' && env.APPLE_CERTIFICATE != ''
+        run: |
+          CERT_PATH="$RUNNER_TEMP/certificate.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          echo -n "$APPLE_CERTIFICATE" | base64 --decode -o "$CERT_PATH"
+          security create-keychain -p actions "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p actions "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k actions "$KEYCHAIN_PATH"
+          rm -f "$CERT_PATH"
+
+      - name: Sync version from release tag
+        shell: bash
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          echo "Release version: $VERSION"
+          VERSION="$VERSION" node <<'NODE'
+          const fs = require('fs');
+          const v = process.env.VERSION;
+          if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(v)) {
+            console.error('Invalid version: ' + v);
+            process.exit(1);
+          }
+          const editJson = (file, fn) => {
+            const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+            fn(j);
+            fs.writeFileSync(file, JSON.stringify(j, null, 2) + '\n');
+          };
+          editJson('apps/desktop/package.json', (j) => { j.version = v; });
+          editJson('apps/desktop/src-tauri/tauri.conf.json', (j) => { j.version = v; });
+          editJson('apps/mobile/package.json', (j) => { j.version = v; });
+          editJson('apps/mobile/app.json', (j) => { j.expo.version = v; });
+          const cargo = 'apps/desktop/src-tauri/Cargo.toml';
+          const text = fs.readFileSync(cargo, 'utf8');
+          fs.writeFileSync(cargo, text.replace(/^version\s*=\s*"[^"]+"/m, `version = "${v}"`));
+          NODE
+
+      - name: Install desktop dependencies
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Tauri bundle
+        working-directory: apps/desktop
+        shell: bash
+        run: pnpm tauri build ${{ matrix.build_args }}
+
+      # macOS：把 .app 打成保留符号链接的 zip（ditto），并列出产物
+      - name: Package macOS .app zip
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+        run: |
+          ls -R macos dmg
+          ditto -c -k --keepParent "macos/EchoSub.app" "${GITHUB_WORKSPACE}/EchoSub-${RELEASE_TAG}-macOS-universal.app.zip"
+
+      - name: Upload Windows artifacts
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+
+      - name: Upload macOS artifacts
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            EchoSub-*-macOS-universal.app.zip
+
+      - name: Upload Linux artifacts
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+
+  # -------------------------------------------------------------------------
+  # 3) Android APK（Expo 移动端；当前原生桥接为 M3 阶段，构建可安装的 debug APK）
+  # -------------------------------------------------------------------------
+  build-android:
+    name: Build mobile Android APK
+    needs: test
+    runs-on: ubuntu-latest
+    # 移动端尚未接入 Tauri/Kotlin 原生采集（M3）；失败不阻塞桌面端发布
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: apps/mobile/pnpm-lock.yaml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: pnpm install --frozen-lockfile
+
+      - name: Prebuild Android project
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install --clean
+
+      - name: Build debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: echosub-android-debug-apk
+          if-no-files-found: error
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+  # -------------------------------------------------------------------------
+  # 4) 汇总并创建 Draft GitHub Release
+  # -------------------------------------------------------------------------
+  release:
+    name: Create GitHub Release
+    needs: [build-desktop, build-android]
+    if: always() && needs.build-desktop.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: echosub-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        run: |
+          cd dist
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: List release files
+        run: ls -R dist
+
+      - name: Publish draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: EchoSub ${{ env.RELEASE_TAG }}
+          draft: true
+          prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
+          generate_release_notes: true
+          files: dist/**/*
+          body: |
+            EchoSub ${{ env.RELEASE_TAG }} 自动构建产物。
+
+            - Windows: NSIS `.exe` + MSI `.msi`（x64）
+            - macOS: Universal `.dmg` + `.app.zip`（Apple Silicon + Intel，最低 macOS 10.15）
+            - Linux: AppImage + `.deb`（x64）
+            - Android: debug APK（Expo 移动端；原生桥接 M3）
+
+            > 安装包不包含任何模型文件；首次启动会强制引导从远端（国内 ModelScope / 国外 HuggingFace）下载必需模型。
+            >
+            > **macOS 安装说明（ad-hoc 签名，免 Apple 开发者账号）**：下载 DMG 后将 EchoSub.app 拖入「应用程序」。首次打开若提示“无法验证开发者”，请右键点击 App → 打开（或在终端执行 `xattr -dr com.apple.quarantine /Applications/EchoSub.app`）。已通过 ad-hoc 签名，Apple Silicon 可直接运行。
+            >
+            > **Windows**：未签名的安装包首次运行 SmartScreen 会提示，请点击「更多信息 → 仍要运行」。
+            >
+            > **Linux**：AppImage 需 `chmod +x`；deb 用 `sudo dpkg -i` 或 `sudo apt install ./xxx.deb`。
+            >
+            > **Android**：debug 签名 APK，安装前需允许「未知来源」，仅用于测试。
+            >
+            > 所有文件可在 `SHA256SUMS` 中核对校验和。

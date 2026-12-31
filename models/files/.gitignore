@@ -1,0 +1,4 @@
+# Downloaded model files (GGUF / .bin / .onnx) live here at development time.
+# They are large binary artifacts and are never committed.
+*
+!.gitignore

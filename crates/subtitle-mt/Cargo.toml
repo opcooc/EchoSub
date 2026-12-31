@@ -1,0 +1,21 @@
+[package]
+name = "subtitle-mt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+subtitle-protocol = { path = "../subtitle-protocol" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# Optional: only needed for the real OpenAI-compatible cloud HTTP call.
+reqwest = { workspace = true, optional = true, features = ["blocking"] }
+
+[features]
+# Test-only MockTranslator; never enabled in production builds.
+test-support = []
+# `cloud` compiles the reqwest-based `CloudTranslator::translate` HTTP call.
+# Disable default features (`--no-default-features`) to build without TLS/HTTP.
+default = ["cloud"]
+cloud = ["dep:reqwest"]

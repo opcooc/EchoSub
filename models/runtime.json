@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-31",
+  "urlsArePlaceholders": true,
+  "sha256Policy": "empty means unverified; fill exact sizeBytes/sha256 from the official llama.cpp release before shipping",
+  "runtimes": [
+    {
+      "id": "llamacpp-win-vulkan-x64-min",
+      "kind": "runtime",
+      "platform": "windows-x64",
+      "version": "b11985",
+      "name": "llama.cpp b11985 · win-vulkan-x64-min",
+      "description": "llama.cpp b11985 的 Windows x64 Vulkan 动态库子集（llama.dll / ggml*.dll / libomp.dll，无 exe），供 Rust FFI 动态加载（不是 llama-server 子进程）。",
+      "fileName": "llama-b11985-bin-win-vulkan-x64-min.zip",
+      "archiveType": "zip",
+      "sizeBytes": 0,
+      "sha256": "",
+      "installDir": "runtime",
+      "requiredFiles": ["llama.dll", "ggml.dll", "ggml-vulkan.dll", "libomp.dll"],
+      "recommendedFiles": ["ggml-base.dll", "ggml-cpu.dll", "mtmd.dll"],
+      "runtime": "llama.cpp",
+      "license": "MIT",
+      "defaultActive": true,
+      "urls": [
+        "https://github.com/ggml-org/llama.cpp/releases/download/b11985/llama-b11985-bin-win-vulkan-x64-min.zip"
+      ]
+    }
+  ]
+}
