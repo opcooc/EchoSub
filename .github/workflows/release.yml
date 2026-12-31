@@ -249,6 +249,10 @@ jobs:
     runs-on: ubuntu-latest
     # 移动端尚未接入 Tauri/Kotlin 原生采集（M3）；失败不阻塞桌面端发布
     continue-on-error: true
+    env:
+      # GitHub hosted ubuntu runners ship the Android SDK preinstalled here.
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -267,10 +271,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
       - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses >/dev/null 2>&1 || true
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          else
+            echo "sdkmanager not found; Gradle will use the preinstalled SDK"
+          fi
 
       - name: Install mobile dependencies
         working-directory: apps/mobile
