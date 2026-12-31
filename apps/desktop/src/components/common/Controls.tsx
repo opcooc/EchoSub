@@ -27,6 +27,17 @@ function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
+/** True when a caller set a base (non-responsive) width such as `w-52` or `w-full sm:w-72`. */
+function hasExplicitWidth(className?: string): boolean {
+  return Boolean(className && /(?:^|\s)w-/.test(className));
+}
+
+/** Root width class for form fields: caller width wins over the default w-full. */
+function fieldRootClass(fullWidth: boolean, className?: string): string {
+  if (hasExplicitWidth(className)) return className ?? "";
+  return cx(fullWidth ? "w-full" : "w-auto", className);
+}
+
 /**
  * Radio / checkbox control edge. HeroUI draws the unselected edge from `--field-border`,
  * which reads as nearly invisible at 1px on a 16px control.
@@ -39,9 +50,9 @@ export function choiceControlClass(selected: boolean): string {
   return selected ? "border-transparent" : "border-muted group-hover:border-foreground";
 }
 
-const FIELD_LABEL_CLASS = "text-[13px] leading-[1.35] font-medium";
-const FIELD_DESCRIPTION_CLASS = "text-xs leading-[1.35]";
-const FIELD_TEXT_CLASS = "text-[13px]";
+const FIELD_LABEL_CLASS = "text-body leading-detail font-medium";
+const FIELD_DESCRIPTION_CLASS = "text-xs leading-detail";
+const FIELD_TEXT_CLASS = "text-body";
 
 export interface SelectOption {
   id: string;
@@ -81,9 +92,10 @@ export function SelectField({
   description,
 }: SelectFieldProps) {
   const hasLabel = Boolean(label) && !hideLabel;
+  const resolvedFullWidth = fullWidth && !hasExplicitWidth(className);
   return (
     <Select
-      className={cx(fullWidth ? "w-full" : "w-auto", className)}
+      className={fieldRootClass(fullWidth, className)}
       aria-label={hasLabel ? undefined : ariaLabel ?? label ?? placeholder ?? "select"}
       value={value && value.length > 0 ? value : null}
       onChange={(key) => {
@@ -92,21 +104,22 @@ export function SelectField({
       }}
       placeholder={placeholder ?? label ?? "—"}
       isDisabled={isDisabled}
-      fullWidth={fullWidth}
+      fullWidth={resolvedFullWidth}
       variant={variant}
     >
       {hasLabel ? <Label className={FIELD_LABEL_CLASS}>{label}</Label> : null}
       <Select.Trigger
         aria-label={hideLabel ? ariaLabel ?? label ?? "select" : ariaLabel}
-        className="h-9 min-h-9 py-0 text-[13px] whitespace-nowrap"
+        className="h-9 min-h-9 py-0 text-body whitespace-nowrap"
       >
         <Select.Value className={FIELD_TEXT_CLASS}>
           {({ isPlaceholder, selectedText }) => (
             <span
               className={cx(
-                "block truncate whitespace-nowrap",
+                "block min-w-0 flex-1 truncate whitespace-nowrap",
                 (isPlaceholder || !selectedText) && "text-field-placeholder",
               )}
+              title={isPlaceholder || !selectedText ? undefined : selectedText}
             >
               {isPlaceholder || !selectedText ? placeholder ?? label ?? "—" : selectedText}
             </span>
@@ -167,7 +180,7 @@ export function SwitchField({ checked, onChange, label, ariaLabel, isDisabled, s
         <Switch.Control>
           <Switch.Thumb />
         </Switch.Control>
-        {label ? <span className="text-[13px] leading-[1.35] font-medium">{label}</span> : null}
+        {label ? <span className="text-body leading-detail font-medium">{label}</span> : null}
       </Switch.Content>
     </Switch>
   );
@@ -205,7 +218,7 @@ export function CheckboxField({
       className={className}
       variant={variant}
     >
-      <Checkbox.Content className="group gap-2 text-[13px] leading-[1.35] font-medium">
+      <Checkbox.Content className="group gap-2 text-body leading-detail font-medium">
         <Checkbox.Control className={cx("size-4 shrink-0", choiceControlClass(selected))}>
           <Checkbox.Indicator />
         </Checkbox.Control>
@@ -256,7 +269,7 @@ export function SliderField({
       aria-label={hideLabel ? ariaLabel ?? label ?? "slider" : ariaLabel}
     >
       {label && !hideLabel ? <Label className={FIELD_LABEL_CLASS}>{label}</Label> : null}
-      <Slider.Output className="text-[13px] font-medium tabular-nums">
+      <Slider.Output className="text-body font-medium tabular-nums">
         {() => (formatValue ? formatValue(value) : String(value))}
       </Slider.Output>
       <Slider.Track>
@@ -318,7 +331,7 @@ export function RadioGroupField({
         const selected = option.value === value;
         return (
           <Radio key={option.value} value={option.value} isDisabled={option.disabled}>
-            <Radio.Content className="group gap-2 text-[13px] leading-[1.35] font-medium">
+            <Radio.Content className="group gap-2 text-body leading-detail font-medium">
               <Radio.Control className={cx("size-4 shrink-0 rounded-full", choiceControlClass(selected))}>
                 <Radio.Indicator />
               </Radio.Control>
@@ -381,14 +394,15 @@ export function TextInputField({
 }: TextInputFieldProps) {
   const hasLabel = Boolean(label) && !hideLabel;
   const labelText = ariaLabel ?? label ?? placeholder ?? "input";
+  const resolvedFullWidth = fullWidth && !hasExplicitWidth(className);
   return (
     <TextField
-      className={cx(fullWidth ? "w-full" : "w-auto", className)}
+      className={fieldRootClass(fullWidth, className)}
       value={value}
       onChange={onChange}
       isDisabled={isDisabled}
       isInvalid={isInvalid || Boolean(errorMessage)}
-      fullWidth={fullWidth}
+      fullWidth={resolvedFullWidth}
       aria-label={hasLabel ? undefined : labelText}
       autoComplete={autoComplete}
     >
@@ -403,7 +417,7 @@ export function TextInputField({
             inputMode={inputMode}
             autoComplete={autoComplete}
             onBlur={onBlur}
-            className="h-9 py-0 text-[13px]"
+            className="h-9 py-0 text-body"
           />
           {suffix ? <InputGroup.Suffix>{suffix}</InputGroup.Suffix> : null}
         </InputGroup>
@@ -416,7 +430,7 @@ export function TextInputField({
           inputMode={inputMode}
           autoComplete={autoComplete}
           onBlur={onBlur}
-          className="h-9 py-0 text-[13px]"
+          className="h-9 py-0 text-body"
         />
       )}
       {description ? (
@@ -597,7 +611,7 @@ export function NumberInputField({
       {label && !hideLabel ? <Label className={FIELD_LABEL_CLASS}>{label}</Label> : null}
       <NumberField.Group>
         <NumberField.DecrementButton aria-label="Decrease" />
-        <NumberField.Input aria-label={labelText} className="text-[13px]" />
+        <NumberField.Input aria-label={labelText} className="text-body" />
         <NumberField.IncrementButton aria-label="Increase" />
       </NumberField.Group>
     </NumberField>

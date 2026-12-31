@@ -7,9 +7,11 @@ import { SettingsEngine } from "@/components/settings/SettingsEngine";
 import { SettingsGeneral } from "@/components/settings/SettingsGeneral";
 import { SettingsSubtitle } from "@/components/settings/SettingsSubtitle";
 import { useI18n } from "@/lib/i18n";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { notifyError } from "@/lib/notify";
 import { useSettingsStore } from "@/stores/settings";
 import { useUiStore, type SettingsTab } from "@/stores/ui";
+
+const PANEL_CLASS = "ms-0 min-h-0 min-w-0 flex-1 overflow-y-auto p-0 pr-2";
 
 const TABS: Array<{ id: SettingsTab; icon: typeof SettingsIcon; labelKey: "general" | "engine" | "subtitle" | "appearance" | "about" }> = [
   { id: "general", icon: SettingsIcon, labelKey: "general" },
@@ -23,22 +25,8 @@ export function SettingsPage() {
   const { t } = useI18n();
   const tab = useUiStore((s) => s.settingsTab);
   const setTab = useUiStore((s) => s.setSettingsTab);
-  const lastSavedAt = useSettingsStore((s) => s.lastSavedAt);
   const saveError = useSettingsStore((s) => s.saveError);
-
-  const lastToastedRef = useRef<number>(0);
-  const lastToastAtRef = useRef<number>(0);
   const lastErrorRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!lastSavedAt || lastSavedAt === lastToastedRef.current) return;
-    lastToastedRef.current = lastSavedAt;
-    const now = Date.now();
-    if (now - lastToastAtRef.current >= 700) {
-      lastToastAtRef.current = now;
-      notifySuccess(t.toasts.settingsSaved);
-    }
-  }, [lastSavedAt, t]);
 
   useEffect(() => {
     if (!saveError || saveError === lastErrorRef.current) return;
@@ -62,7 +50,7 @@ export function SettingsPage() {
               <Tabs.Tab
                 key={item.id}
                 id={item.id}
-                className="h-8 justify-start gap-2 px-2.5 text-[13px] leading-5 font-medium"
+                className="relative h-8 justify-start gap-2 rounded-lg px-2.5 text-body leading-5 font-medium data-[selected=true]:bg-default"
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 {t.settings.nav[item.labelKey]}
@@ -73,19 +61,19 @@ export function SettingsPage() {
         </Tabs.List>
       </Tabs.ListContainer>
 
-      <Tabs.Panel id="general" className="ms-0 min-h-0 min-w-0 flex-1 overflow-y-auto p-0 pr-2">
+      <Tabs.Panel id="general" className={PANEL_CLASS}>
         <SettingsGeneral />
       </Tabs.Panel>
-      <Tabs.Panel id="engine" className="ms-0 min-h-0 min-w-0 flex-1 overflow-y-auto p-0 pr-2">
+      <Tabs.Panel id="engine" className={PANEL_CLASS}>
         <SettingsEngine />
       </Tabs.Panel>
-      <Tabs.Panel id="subtitle" className="ms-0 min-h-0 min-w-0 flex-1 overflow-y-auto p-0 pr-2">
+      <Tabs.Panel id="subtitle" className={PANEL_CLASS}>
         <SettingsSubtitle />
       </Tabs.Panel>
-      <Tabs.Panel id="appearance" className="ms-0 min-h-0 min-w-0 flex-1 overflow-y-auto p-0 pr-2">
+      <Tabs.Panel id="appearance" className={PANEL_CLASS}>
         <SettingsAppearance />
       </Tabs.Panel>
-      <Tabs.Panel id="about" className="ms-0 min-h-0 min-w-0 flex-1 overflow-y-auto p-0 pr-2">
+      <Tabs.Panel id="about" className={PANEL_CLASS}>
         <SettingsAbout />
       </Tabs.Panel>
     </Tabs>

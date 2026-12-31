@@ -9,6 +9,24 @@
   --font-mono:
     "SF Mono", SFMono-Regular, "Cascadia Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono",
     ui-monospace, monospace;
+
+  /* Typography scale — single source of truth (use text-caption / text-detail /
+     text-body / text-section instead of arbitrary text-[Npx] utilities). */
+  --text-caption: 0.6875rem; /* 11px */
+  --text-caption--line-height: 1.4;
+  --text-detail: 0.78125rem; /* 12.5px */
+  --text-detail--line-height: 1.4;
+  --text-body: 0.8125rem; /* 13px */
+  --text-body--line-height: 1.45;
+  --text-section: 0.9375rem; /* 15px */
+  --text-section--line-height: 1.4;
+  --text-page: 1.5rem; /* 24px */
+  --text-page--line-height: 1.25;
+
+  /* Line-height scale shared by headers, captions and compact rows. */
+  --leading-detail: 1.35;
+  --leading-ui: 1.4;
+  --leading-body: 1.45;
 }
 
 /*
@@ -206,7 +224,8 @@ body {
 .popover,
 .select__popover,
 .dropdown__popover,
-.alert {
+.alert,
+.toast {
   border-radius: 0.75rem;
 }
 
@@ -225,17 +244,28 @@ body {
   border-radius: 0.5rem;
 }
 
-/* Select trigger: keep the selected value on a single line. Long labels truncate
-   with an ellipsis instead of wrapping and stretching the control height. */
+/* Select trigger: center the value against the chevron, keep the selected value on a
+   single line, and truncate long labels instead of wrapping/stretching the control. */
 .select__trigger {
+  align-items: center;
   white-space: nowrap;
 }
 
 .select__value {
+  display: flex;
+  align-items: center;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.select__value > * {
+  min-width: 0;
+}
+
+.select__indicator {
+  align-items: center;
 }
 
 /* Radio: circular, 1px strong field border. Selected fill/dot come from --accent /
@@ -337,4 +367,60 @@ body {
    (start/stop/pause, 我说, overlay, pin) stay clickable while toasts are visible. */
 .toast-region--raised {
   bottom: 13rem;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * Shared UI primitives (centralized chrome for repeated page patterns).
+ * Declared in the components layer so per-instance Tailwind utilities still win.
+ * ------------------------------------------------------------------------- */
+@layer components {
+  /* Bordered surface panel: cards, list containers, dialog sections. */
+  .es-surface {
+    border: 1px solid var(--separator);
+    border-radius: 0.75rem;
+    background-color: var(--surface);
+  }
+
+  /* Lower-emphasis surface for nested cards / secondary tiles. */
+  .es-surface-subtle {
+    border: 1px solid var(--separator);
+    border-radius: 0.75rem;
+    background-color: var(--surface-secondary);
+  }
+
+  /* Horizontal bars: Live source bar + control bar, History filter toolbar. */
+  .es-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid var(--separator);
+    border-radius: 0.75rem;
+    background-color: var(--surface);
+    padding: 0.625rem 1rem;
+  }
+
+  /* 32px modal / list icon tile (replaces HeroUI pill icon circles). */
+  .es-icon-tile {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    background-color: var(--default);
+    color: var(--default-foreground);
+  }
+
+  .es-icon-tile-danger {
+    background-color: var(--danger-soft);
+    color: var(--danger-soft-foreground);
+  }
+
+  /* Keep color-field inputs from overflowing their 168px group. */
+  .color-input-group__input {
+    min-width: 0;
+  }
 }

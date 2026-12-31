@@ -347,7 +347,7 @@ export function ModelLibraryDialog() {
             </ProgressBar>
             <span className="w-9 text-right text-xs text-muted tabular-nums">{pct}%</span>
           </div>
-          <span className="text-[11px] leading-tight text-muted tabular-nums">
+          <span className="text-caption leading-tight text-muted tabular-nums">
             {model.state === "verifying"
               ? t.models.stateVerifying
               : model.speed
@@ -400,15 +400,15 @@ export function ModelLibraryDialog() {
           <Modal.Dialog className="sm:max-w-[920px]">
             <Modal.CloseTrigger aria-label={t.common.close} />
             <Modal.Header>
-              <Modal.Icon className="size-8 rounded-md bg-default text-foreground">
+              <Modal.Icon className="es-icon-tile">
                 <HardDrive className="size-4" aria-hidden="true" />
               </Modal.Icon>
-              <Modal.Heading className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+              <Modal.Heading className="text-section leading-ui font-semibold tracking-[-0.01em]">
                 {t.models.title}
               </Modal.Heading>
             </Modal.Header>
             <Modal.Body className="flex flex-col gap-3">
-              <p className="text-[12.5px] leading-[1.45] text-muted">{t.models.desc}</p>
+              <p className="text-detail leading-body text-muted">{t.models.desc}</p>
 
               <div className="flex flex-wrap items-center gap-2">
                 <TextInputField
@@ -475,7 +475,7 @@ export function ModelLibraryDialog() {
 
                 <Tabs.Panel id="local" className="mt-0 flex flex-col gap-3 p-0 pt-3">
                   {selectedIds.length > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-separator bg-surface-secondary px-3 py-2">
+                    <div className="es-surface-subtle flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <span className="text-xs text-muted">
                         {fmt(t.models.selected, { n: selectedIds.length })}
                       </span>
@@ -500,7 +500,7 @@ export function ModelLibraryDialog() {
                   ) : null}
 
                   {loading && models.length === 0 ? (
-                    <div className="flex items-center justify-center gap-2 py-10 text-[13px] leading-[1.4] text-muted">
+                    <div className="flex items-center justify-center gap-2 py-10 text-body leading-ui text-muted">
                       <Spinner size="sm" />
                       {t.common.loading}
                     </div>
@@ -538,7 +538,7 @@ export function ModelLibraryDialog() {
                           </Table.Header>
                           <Table.Body
                             renderEmptyState={() => (
-                              <div className="flex flex-col items-center gap-2 py-8 text-center text-[13px] leading-[1.4] text-muted">
+                              <div className="flex flex-col items-center gap-2 py-8 text-center text-body leading-ui text-muted">
                                 <CircleDashed className="size-5" aria-hidden="true" />
                                 {filteredModels.length === 0 && search
                                   ? t.models.noResults
@@ -622,7 +622,7 @@ export function ModelLibraryDialog() {
                                   </Table.Cell>
                                   <Table.Cell>
                                     <div className="flex min-w-0 flex-col gap-1">
-                                      <span className="text-[13px] leading-[1.4] font-medium break-words text-foreground">
+                                      <span className="text-body leading-ui font-medium break-words text-foreground">
                                         {model.name}
                                       </span>
                                       <div className="flex flex-wrap items-center gap-1.5">
@@ -636,13 +636,13 @@ export function ModelLibraryDialog() {
                                         ) : null}
                                       </div>
                                       {model.description ? (
-                                        <span className="line-clamp-2 break-words text-[12px] leading-[1.4] text-muted">
+                                        <span className="line-clamp-2 break-words text-xs leading-ui text-muted">
                                           {model.description}
                                         </span>
                                       ) : null}
                                     </div>
                                   </Table.Cell>
-                                  <Table.Cell className="text-right text-[13px] tabular-nums whitespace-nowrap">
+                                  <Table.Cell className="text-right text-body tabular-nums whitespace-nowrap">
                                     {formatBytes(model.sizeBytes)}
                                   </Table.Cell>
                                   <Table.Cell>{stateCell(model)}</Table.Cell>
@@ -707,7 +707,7 @@ export function ModelLibraryDialog() {
                     }}
                   >
                     <Card.Content className="flex flex-col gap-2 py-0">
-                      <div className="flex items-center gap-2 text-xs leading-[1.4] text-muted">
+                      <div className="flex items-center gap-2 text-xs leading-ui text-muted">
                         <Upload className="size-3.5 shrink-0" aria-hidden="true" />
                         {t.models.dropHint}
                       </div>
@@ -761,7 +761,7 @@ export function ModelLibraryDialog() {
                       <Info className="size-4" aria-hidden="true" />
                     </Alert.Indicator>
                     <Alert.Content>
-                      <Alert.Description className="text-[12.5px] leading-[1.45]">
+                      <Alert.Description className="text-detail leading-body">
                         {t.models.cloudHint}
                       </Alert.Description>
                     </Alert.Content>
@@ -771,12 +771,12 @@ export function ModelLibraryDialog() {
                   </Alert>
 
                   {providersLoading && providers.length === 0 ? (
-                    <div className="flex items-center justify-center gap-2 py-10 text-[13px] leading-[1.4] text-muted">
+                    <div className="flex items-center justify-center gap-2 py-10 text-body leading-ui text-muted">
                       <Spinner size="sm" />
                       {t.common.loading}
                     </div>
                   ) : filteredProviders.length === 0 ? (
-                    <div className="flex flex-col items-center gap-2 py-8 text-[13px] leading-[1.4] text-muted">
+                    <div className="flex flex-col items-center gap-2 py-8 text-body leading-ui text-muted">
                       <CircleDashed className="size-5" aria-hidden="true" />
                       {t.models.noResults}
                     </div>
@@ -788,12 +788,12 @@ export function ModelLibraryDialog() {
                         return (
                           <li
                             key={provider.id}
-                            className="flex flex-col gap-2 rounded-xl border border-separator bg-surface px-4 py-3"
+                            className="es-surface flex flex-col gap-2 px-4 py-3"
                           >
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div className="flex min-w-0 flex-col gap-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-[13px] leading-[1.4] font-medium text-foreground">
+                                  <span className="text-body leading-ui font-medium text-foreground">
                                     {provider.name}
                                   </span>
                                   {provider.isActive ? (
@@ -816,10 +816,10 @@ export function ModelLibraryDialog() {
                                     </Chip.Label>
                                   </Chip>
                                 </div>
-                                <span className="font-mono text-[11.5px] leading-[1.4] break-all text-muted">
+                                <span className="font-mono text-xs leading-ui break-all text-muted">
                                   {provider.baseUrl || "—"}
                                 </span>
-                                <span className="text-xs leading-[1.4] text-muted">
+                                <span className="text-xs leading-ui text-muted">
                                   {t.settings.engine.cloudModel}: {provider.model ?? "—"}
                                 </span>
                               </div>
@@ -843,7 +843,7 @@ export function ModelLibraryDialog() {
                               </div>
                             </div>
                             {status && status.state !== "testing" ? (
-                              <span className="text-xs leading-[1.4] text-muted">
+                              <span className="text-xs leading-ui text-muted">
                                 {status.state === "ok"
                                   ? fmt(t.models.cloudTestOk, { rtt: status.rttMs ?? 0 })
                                   : fmt(t.models.cloudTestFail, {
@@ -863,7 +863,7 @@ export function ModelLibraryDialog() {
 
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[13px] leading-[1.4] font-medium text-foreground">
+                  <div className="flex items-center gap-2 text-body leading-ui font-medium text-foreground">
                     <HardDrive className="size-4 text-muted" aria-hidden="true" />
                     {t.models.diskUsageLabel}
                     <span className="text-xs font-normal text-muted tabular-nums">
@@ -919,7 +919,7 @@ export function ModelLibraryDialog() {
         confirmLabel={t.models.deleteConfirmOk}
         cancelLabel={t.common.cancel}
         tone="danger"
-        icon={<Trash2 className="size-5" aria-hidden="true" />}
+        icon={<Trash2 className="size-4" aria-hidden="true" />}
         onConfirm={confirmDelete}
       />
 

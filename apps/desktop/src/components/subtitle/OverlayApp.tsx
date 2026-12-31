@@ -189,7 +189,7 @@ export function OverlayApp() {
           <div
             data-tauri-drag-region
             className={[
-              "dark max-w-full rounded-lg border border-separator px-3.5 py-1.5 text-[13px] leading-[1.4] text-foreground shadow-sm",
+              "dark max-w-full rounded-lg border border-separator px-3.5 py-1.5 text-body leading-ui text-foreground shadow-sm",
               settings.overlayBlur ? "backdrop-blur-md" : "",
             ].join(" ")}
             style={{

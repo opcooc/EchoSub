@@ -24,7 +24,6 @@ import {
   RotateCcw,
   Square,
   TriangleAlert,
-  Volume2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SourceBar } from "@/components/subtitle/SourceBar";
@@ -168,8 +167,7 @@ export function LivePage() {
         currentSettings,
       );
       if (!reqStatus.ready) {
-        setStartError(t.onboarding.mustDownloadHint);
-        notifyWarning(t.live.startFailedTitle, t.onboarding.mustDownloadHint);
+        setStartError(null);
         useUiStore.getState().openOnboarding();
         return;
       }
@@ -178,7 +176,6 @@ export function LivePage() {
       const cfg = cfgOverride ?? base;
       if (!cfg.outputEnabled && !cfg.micEnabled) {
         setStartError(t.sourceDialog.atLeastOne);
-        notifyWarning(t.live.startFailedTitle, t.sourceDialog.atLeastOne);
         return;
       }
       setStartError(null);
@@ -187,9 +184,7 @@ export function LivePage() {
         await useEngineStore.getState().start(cfg);
         notifySuccess(t.toasts.started);
       } catch (error) {
-        const message = errorText(error);
-        setStartError(message);
-        notifyError(t.live.startFailedTitle, message);
+        setStartError(errorText(error));
       }
     },
     [clearEngineError, t],
@@ -238,7 +233,6 @@ export function LivePage() {
     }
   };
 
-  const currentCfg = captureConfig ?? captureConfigFromSettings(settings);
   const micOn = active ? Boolean(captureConfig?.micEnabled) : settings.captureMic;
 
   const toggleMic = async (next: boolean) => {
@@ -325,8 +319,6 @@ export function LivePage() {
     return t.live.noMetrics;
   }, [metrics, fmt, t]);
 
-  const outputAppLabel = currentCfg.outputApp;
-
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-6">
       <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -337,19 +329,10 @@ export function LivePage() {
               <Alert.Title>{t.live.startFailedTitle}</Alert.Title>
               <Alert.Description>{errorMessage}</Alert.Description>
             </Alert.Content>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" onPress={() => void begin()}>
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                {t.live.errorRetry}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onPress={() => useUiStore.getState().openSourceDialog()}
-              >
-                {t.live.changeSource}
-              </Button>
-            </div>
+            <Button size="sm" variant="secondary" onPress={() => void begin()}>
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              {t.live.errorRetry}
+            </Button>
           </Alert>
         ) : null}
 
@@ -460,7 +443,7 @@ export function LivePage() {
                     <AudioLines className="size-6 text-muted" aria-hidden="true" />
                   )}
                   <div className="flex max-w-sm flex-col gap-2">
-                    <p className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+                    <p className="text-section leading-ui font-semibold tracking-[-0.01em]">
                       {isPaused
                         ? t.live.pausedBanner
                         : isLoading
@@ -468,7 +451,7 @@ export function LivePage() {
                           : t.live.listeningHint}
                     </p>
                     {!isPaused && !isLoading ? (
-                      <p className="text-[12.5px] leading-[1.35] text-muted tabular-nums">
+                      <p className="text-detail leading-detail text-muted tabular-nums">
                         {engineStateText(status.state, t.status)}
                       </p>
                     ) : null}
@@ -478,31 +461,23 @@ export function LivePage() {
                 <>
                   <AudioLines className="size-6 text-muted" aria-hidden="true" />
                   <div className="flex max-w-sm flex-col gap-2">
-                    <h2 className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+                    <h2 className="text-section leading-ui font-semibold tracking-[-0.01em]">
                       {t.live.emptyTitle}
                     </h2>
-                    <p className="text-[12.5px] leading-[1.35] text-muted">{t.live.emptyBody}</p>
+                    <p className="text-detail leading-detail text-muted">{t.live.emptyBody}</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="primary"
-                      isPending={starting || isLoading}
-                      onPress={() => void begin()}
-                    >
-                      {({ isPending }) => (
-                        <>
-                          {!isPending ? <Play className="size-4" aria-hidden="true" /> : null}
-                          {t.live.start}
-                        </>
-                      )}
-                    </Button>
-                    <Button variant="secondary" onPress={() => useUiStore.getState().openSourceDialog()}>
-                      <Volume2 className="size-4" aria-hidden="true" />
-                      {outputAppLabel
-                        ? t.live.outputAppLabel.replace("{app}", outputAppLabel)
-                        : t.live.changeSource}
-                    </Button>
-                  </div>
+                  <Button
+                    variant="primary"
+                    isPending={starting || isLoading}
+                    onPress={() => void begin()}
+                  >
+                    {({ isPending }) => (
+                      <>
+                        {!isPending ? <Play className="size-4" aria-hidden="true" /> : null}
+                        {t.live.start}
+                      </>
+                    )}
+                  </Button>
                 </>
               )}
             </div>
@@ -552,7 +527,7 @@ export function LivePage() {
 
       <SourceBar />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-separator bg-surface px-4 py-2.5">
+      <div className="es-bar justify-between">
         <div className="flex flex-wrap items-center gap-2">
           {active ? (
             <Button variant="danger" onPress={() => setStopConfirmOpen(true)}>
@@ -610,7 +585,7 @@ export function LivePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs text-muted tabular-nums">{metricsText}</span>
+          {active ? <span className="text-xs text-muted tabular-nums">{metricsText}</span> : null}
           <div className="flex items-center gap-1">
             <Tooltip delay={150}>
               <Button

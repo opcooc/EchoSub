@@ -170,7 +170,7 @@ export function SettingsAppearance() {
             className="gap-x-4 gap-y-2"
           >
             <Radio value="system">
-              <Radio.Content className="group gap-2 text-[13px] leading-[1.35] font-medium">
+              <Radio.Content className="group gap-2 text-body leading-detail font-medium">
                 <Radio.Control
                   className={`size-4 shrink-0 rounded-full ${choiceControlClass(settings.theme === "system")}`}
                 >
@@ -181,7 +181,7 @@ export function SettingsAppearance() {
               </Radio.Content>
             </Radio>
             <Radio value="dark">
-              <Radio.Content className="group gap-2 text-[13px] leading-[1.35] font-medium">
+              <Radio.Content className="group gap-2 text-body leading-detail font-medium">
                 <Radio.Control
                   className={`size-4 shrink-0 rounded-full ${choiceControlClass(settings.theme === "dark")}`}
                 >
@@ -192,7 +192,7 @@ export function SettingsAppearance() {
               </Radio.Content>
             </Radio>
             <Radio value="light">
-              <Radio.Content className="group gap-2 text-[13px] leading-[1.35] font-medium">
+              <Radio.Content className="group gap-2 text-body leading-detail font-medium">
                 <Radio.Control
                   className={`size-4 shrink-0 rounded-full ${choiceControlClass(settings.theme === "light")}`}
                 >
@@ -623,8 +623,11 @@ export function SettingsAppearance() {
 
       <SettingsCard title={t.settings.appearance.previewTitle} description={t.settings.appearance.previewDesc}>
         <div className="py-3">
-          <div className="relative h-64 w-full overflow-hidden rounded-xl border border-separator bg-background">
-            <span className="absolute top-2 left-3 z-10 text-[11px] text-muted">
+          <div
+            data-preview
+            className="dark relative h-64 w-full overflow-hidden rounded-xl border border-separator bg-background"
+          >
+            <span className="absolute top-2 left-3 z-10 text-caption text-muted">
               {t.settings.appearance.previewBgTitle} · {t.settings.appearance.previewOverlayHint}
             </span>
             <div
@@ -695,7 +698,7 @@ export function SettingsAppearance() {
         confirmLabel={t.settings.appearance.resetButton}
         cancelLabel={t.common.cancel}
         tone="danger"
-        icon={<RotateCcw className="size-5" aria-hidden="true" />}
+        icon={<RotateCcw className="size-4" aria-hidden="true" />}
         onConfirm={() => {
           resetAppearance();
           notifyInfo(t.settings.appearance.resetDone);

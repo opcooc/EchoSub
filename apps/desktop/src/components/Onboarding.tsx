@@ -1,9 +1,10 @@
 import { Alert, Button, Checkbox, Chip, Modal, ProgressBar, Spinner } from "@heroui/react";
 import {
   AudioLines,
+  Check,
   CheckCircle2,
   Download,
-  Lock,
+  Languages,
   PauseCircle,
   TriangleAlert,
 } from "lucide-react";
@@ -23,10 +24,22 @@ import type { CaptureConfig, ModelInfo } from "@/lib/types";
 
 type SourceMode = "both" | "output" | "mic";
 
+/** Full-contrast checked square shown once a required download is done/in flight. */
+function DoneCheck() {
+  return (
+    <span
+      aria-hidden="true"
+      className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-foreground text-background"
+    >
+      <Check className="size-3" strokeWidth={3} />
+    </span>
+  );
+}
+
 function StepBadge({ n }: { n: number }) {
   return (
     <span
-      className="flex size-5 shrink-0 items-center justify-center rounded-md bg-default text-[11px] leading-none font-semibold text-default-foreground tabular-nums"
+      className="flex size-5 shrink-0 items-center justify-center rounded-md bg-default text-caption leading-none font-semibold text-default-foreground tabular-nums"
       aria-hidden="true"
     >
       {n}
@@ -39,10 +52,10 @@ function StepHeader({ n, title, description }: { n: number; title: string; descr
     <div className="flex items-start gap-2">
       <StepBadge n={n} />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h3 className="text-[13px] leading-[1.4] font-semibold tracking-[-0.01em] text-foreground">
+        <h3 className="text-body leading-ui font-semibold tracking-[-0.01em] text-foreground">
           {title}
         </h3>
-        <p className="text-[12.5px] leading-[1.35] text-muted">{description}</p>
+        <p className="text-detail leading-detail text-muted">{description}</p>
       </div>
     </div>
   );
@@ -106,7 +119,7 @@ function DownloadProgress({ label, progress }: { label: string; progress: number
           <ProgressBar.Fill />
         </ProgressBar.Track>
       </ProgressBar>
-      <span className="w-9 shrink-0 text-right text-[11px] leading-none text-muted tabular-nums">
+      <span className="w-9 shrink-0 text-right text-caption leading-none text-muted tabular-nums">
         {pct}%
       </span>
     </div>
@@ -260,8 +273,8 @@ export function Onboarding() {
     try {
       await useEngineStore.getState().start(cfg);
       notifySuccess(t.onboarding.completed);
-    } catch (err) {
-      notifyError(t.live.startFailedTitle, errorText(err));
+    } catch {
+      // The main window surfaces the engine error inline and via the status chip.
     } finally {
       setStarting(false);
     }
@@ -275,6 +288,11 @@ export function Onboarding() {
 
   const modelSize = model?.sizeBytes ?? Math.round(1.13 * 1024 * 1024 * 1024);
   const packSize = packModel?.sizeBytes ?? Math.round(35.5 * 1024 * 1024);
+  const modelTitle = model?.name ?? t.onboarding.modelName;
+  const packTitle = fmt(t.onboarding.langPackName, {
+    lang: languageLabel(packLang, languages, uiLang),
+  });
+  const langidTitle = langidModel?.name ?? t.onboarding.tinylidName;
 
   return (
     <Modal.Backdrop
@@ -288,27 +306,22 @@ export function Onboarding() {
       <Modal.Container size="md" className="sm:p-4">
         <Modal.Dialog className="p-3 sm:max-w-[640px]">
           <Modal.Header className="flex-row items-center gap-2.5">
-            <Modal.Icon className="size-8 rounded-md bg-default text-foreground">
+            <Modal.Icon className="es-icon-tile">
               <AudioLines className="size-4" aria-hidden="true" />
             </Modal.Icon>
             <div className="flex min-w-0 flex-col gap-0.5">
-              <Modal.Heading className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+              <Modal.Heading className="text-section leading-ui font-semibold tracking-[-0.01em]">
                 {t.onboarding.title}
               </Modal.Heading>
-              <p className="text-[12.5px] leading-[1.35] text-muted">{t.onboarding.subtitle}</p>
+              <p className="text-detail leading-detail text-muted">{t.onboarding.subtitle}</p>
             </div>
           </Modal.Header>
           <Modal.Body className="mt-1.5 flex flex-col gap-2.5">
-            <p className="flex items-start gap-1.5 text-[12.5px] leading-[1.35] text-muted">
-              <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.onboarding.mustDownloadHint}</span>
-            </p>
-
             {error ? (
               <Alert status="danger" className="gap-2.5 px-3 py-2 shadow-none">
                 <Alert.Indicator />
                 <Alert.Content>
-                  <Alert.Title className="text-[13px] leading-[1.4]">{error}</Alert.Title>
+                  <Alert.Title className="text-body leading-ui">{error}</Alert.Title>
                 </Alert.Content>
               </Alert>
             ) : null}
@@ -338,25 +351,34 @@ export function Onboarding() {
               <StepHeader n={2} title={t.onboarding.step2} description={t.onboarding.step2Desc} />
 
               <div className="flex flex-col pl-7">
-                <div className="flex flex-col divide-y divide-separator overflow-hidden rounded-xl border border-separator bg-surface">
+                <div className="es-surface flex flex-col divide-y divide-separator overflow-hidden">
                   <div className="flex flex-col gap-1 px-3 py-1.5">
                     <div className="flex items-start justify-between gap-3">
-                      <Checkbox
-                        isSelected={modelSelected || modelDownloaded || modelDownloading}
-                        onChange={setModelSelected}
-                        isDisabled={modelDownloaded || modelDownloading || starting || !model}
-                        aria-label={t.onboarding.modelName}
-                        className="min-w-0 flex-1"
-                      >
-                        <Checkbox.Content className="w-full min-w-0 items-start gap-2">
-                          <Checkbox.Control className="mt-0.5 shrink-0">
-                            <Checkbox.Indicator />
-                          </Checkbox.Control>
-                          <span className="min-w-0 flex-1 text-[13px] leading-[1.4] font-medium break-words text-foreground">
-                            {model?.name ?? t.onboarding.modelName}
+                      {modelDownloaded || modelDownloading ? (
+                        <div className="flex min-w-0 flex-1 items-start gap-2">
+                          <DoneCheck />
+                          <span className="min-w-0 flex-1 text-body leading-ui font-medium break-words text-foreground">
+                            {modelTitle}
                           </span>
-                        </Checkbox.Content>
-                      </Checkbox>
+                        </div>
+                      ) : (
+                        <Checkbox
+                          isSelected={modelSelected}
+                          onChange={setModelSelected}
+                          isDisabled={starting || !model}
+                          aria-label={t.onboarding.modelName}
+                          className="min-w-0 flex-1"
+                        >
+                          <Checkbox.Content className="w-full min-w-0 items-start gap-2">
+                            <Checkbox.Control className="mt-0.5 shrink-0">
+                              <Checkbox.Indicator />
+                            </Checkbox.Control>
+                            <span className="min-w-0 flex-1 text-body leading-ui font-medium break-words text-foreground">
+                              {modelTitle}
+                            </span>
+                          </Checkbox.Content>
+                        </Checkbox>
+                      )}
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                         <DownloadStatusChip state={model?.state} progress={model?.progress} />
                         {modelDownloaded || modelDownloading ? null : (
@@ -372,7 +394,7 @@ export function Onboarding() {
                         )}
                       </div>
                     </div>
-                    <p className="text-[11px] leading-[1.4] text-muted">
+                    <p className="text-caption leading-ui text-muted">
                       {fmt(t.onboarding.modelNote, { size: formatBytes(modelSize) })}
                     </p>
                     {modelDownloading ? (
@@ -382,26 +404,31 @@ export function Onboarding() {
 
                   <div className="flex flex-col gap-1 px-3 py-1.5">
                     <div className="flex items-start justify-between gap-3">
-                      <Checkbox
-                        isSelected={packSelected || packDownloaded || packDownloading}
-                        onChange={setPackSelected}
-                        isDisabled={packDownloaded || packDownloading || starting}
-                        aria-label={fmt(t.onboarding.langPackName, {
-                          lang: languageLabel(packLang, languages, uiLang),
-                        })}
-                        className="min-w-0 flex-1"
-                      >
-                        <Checkbox.Content className="w-full min-w-0 items-start gap-2">
-                          <Checkbox.Control className="mt-0.5 shrink-0">
-                            <Checkbox.Indicator />
-                          </Checkbox.Control>
-                          <span className="min-w-0 flex-1 text-[13px] leading-[1.4] font-medium break-words text-foreground">
-                            {fmt(t.onboarding.langPackName, {
-                              lang: languageLabel(packLang, languages, uiLang),
-                            })}
+                      {packDownloaded || packDownloading ? (
+                        <div className="flex min-w-0 flex-1 items-start gap-2">
+                          <DoneCheck />
+                          <span className="min-w-0 flex-1 text-body leading-ui font-medium break-words text-foreground">
+                            {packTitle}
                           </span>
-                        </Checkbox.Content>
-                      </Checkbox>
+                        </div>
+                      ) : (
+                        <Checkbox
+                          isSelected={packSelected}
+                          onChange={setPackSelected}
+                          isDisabled={starting}
+                          aria-label={packTitle}
+                          className="min-w-0 flex-1"
+                        >
+                          <Checkbox.Content className="w-full min-w-0 items-start gap-2">
+                            <Checkbox.Control className="mt-0.5 shrink-0">
+                              <Checkbox.Indicator />
+                            </Checkbox.Control>
+                            <span className="min-w-0 flex-1 text-body leading-ui font-medium break-words text-foreground">
+                              {packTitle}
+                            </span>
+                          </Checkbox.Content>
+                        </Checkbox>
+                      )}
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                         <DownloadStatusChip state={packModel?.state} progress={packModel?.progress} />
                         {packDownloaded || packDownloading ? null : (
@@ -417,7 +444,7 @@ export function Onboarding() {
                         )}
                       </div>
                     </div>
-                    <p className="text-[11px] leading-[1.4] text-muted">
+                    <p className="text-caption leading-ui text-muted">
                       {fmt(t.onboarding.langPackNote, { size: formatBytes(packSize) })}
                     </p>
                     {packDownloading ? (
@@ -430,14 +457,14 @@ export function Onboarding() {
 
                   <div className="flex flex-col gap-1 px-3 py-1.5">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-[13px] leading-[1.4] font-medium break-words text-foreground">
-                          {langidModel?.name ?? t.onboarding.tinylidName}
-                        </span>
-                        <span className="text-[11px] leading-[1.4] text-muted">
-                          {fmt(t.onboarding.tinylidNote, {
-                            size: formatBytes(langidModel?.sizeBytes ?? 3877996),
-                          })}
+                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        {langidDownloaded || langidDownloading ? (
+                          <DoneCheck />
+                        ) : (
+                          <Languages className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden="true" />
+                        )}
+                        <span className="min-w-0 flex-1 text-body leading-ui font-medium break-words text-foreground">
+                          {langidTitle}
                         </span>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
@@ -455,6 +482,11 @@ export function Onboarding() {
                         )}
                       </div>
                     </div>
+                    <p className="text-caption leading-ui text-muted">
+                      {fmt(t.onboarding.tinylidNote, {
+                        size: formatBytes(langidModel?.sizeBytes ?? 3877996),
+                      })}
+                    </p>
                     {langidDownloading ? (
                       <DownloadProgress
                         label={t.onboarding.tinylidName}
@@ -488,7 +520,7 @@ export function Onboarding() {
           </Modal.Body>
           <Modal.Footer className="mt-2">
             {!requiredReady ? (
-              <span className="mr-auto self-center text-[12px] leading-[1.35] text-muted">
+              <span className="mr-auto self-center text-xs leading-detail text-muted">
                 {t.onboarding.finishDisabled}
               </span>
             ) : null}

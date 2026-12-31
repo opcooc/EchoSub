@@ -56,19 +56,17 @@ export function ConfirmDialog({
           <Modal.Header>
             <Modal.Icon
               className={
-                tone === "danger"
-                  ? "size-8 rounded-md bg-danger-soft text-danger-soft-foreground"
-                  : "size-8 rounded-md bg-default text-foreground"
+                tone === "danger" ? "es-icon-tile es-icon-tile-danger" : "es-icon-tile"
               }
             >
               {icon ?? <TriangleAlert className="size-4" aria-hidden="true" />}
             </Modal.Icon>
-            <Modal.Heading className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+            <Modal.Heading className="text-section leading-ui font-semibold tracking-[-0.01em]">
               {title}
             </Modal.Heading>
           </Modal.Header>
           <Modal.Body>
-            <p className="text-[12.5px] leading-[1.45] text-muted">{description}</p>
+            <p className="text-detail leading-body text-muted">{description}</p>
           </Modal.Body>
           <Modal.Footer>
             <Button slot="close" variant="secondary" isDisabled={pending}>

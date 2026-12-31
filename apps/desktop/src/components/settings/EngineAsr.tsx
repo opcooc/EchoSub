@@ -313,7 +313,7 @@ export function EngineAsr() {
             className="w-full"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] leading-[1.35] font-medium text-foreground">
+              <span className="text-body leading-detail font-medium text-foreground">
                 {vramUsedMb > 0
                   ? fmt(t.settings.engine.vramUsed, { used: vramUsedLabel })
                   : t.settings.engine.vramUnavailable}
@@ -324,7 +324,7 @@ export function EngineAsr() {
               <ProgressBar.Fill />
             </ProgressBar.Track>
           </ProgressBar>
-          <p className="text-xs leading-[1.4] text-muted tabular-nums">
+          <p className="text-xs leading-ui text-muted tabular-nums">
             {vramUsedMb > 0
               ? fmt(t.settings.engine.vramFree, { free: vramFreeLabel })
               : t.settings.engine.vramDesc}

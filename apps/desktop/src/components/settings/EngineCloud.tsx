@@ -202,7 +202,7 @@ export function EngineCloud() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2.5">
-        <span className="text-[13px] leading-[1.35] font-medium text-foreground">
+        <span className="text-body leading-detail font-medium text-foreground">
           {t.settings.engine.cloudProvider}
         </span>
         <SelectField
@@ -216,7 +216,7 @@ export function EngineCloud() {
 
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-1">
-            <span className="text-[13px] leading-[1.35] font-medium text-foreground">
+            <span className="text-body leading-detail font-medium text-foreground">
               {t.settings.engine.baseUrl}
             </span>
             <TextInputField
@@ -235,7 +235,7 @@ export function EngineCloud() {
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="text-[13px] leading-[1.35] font-medium text-foreground">
+            <span className="text-body leading-detail font-medium text-foreground">
               {t.settings.engine.cloudModel}
             </span>
             {modelList.length > 0 ? (
@@ -267,7 +267,7 @@ export function EngineCloud() {
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="text-[13px] leading-[1.35] font-medium text-foreground">
+            <span className="text-body leading-detail font-medium text-foreground">
               {t.settings.engine.apiKey}
             </span>
             <PasswordInputField
@@ -320,7 +320,7 @@ export function EngineCloud() {
           <Info className="size-4" aria-hidden="true" />
         </Alert.Indicator>
         <Alert.Content>
-          <Alert.Description className="text-[12.5px] leading-[1.45]">
+          <Alert.Description className="text-detail leading-body">
             {t.settings.engine.cloudNote}
           </Alert.Description>
         </Alert.Content>

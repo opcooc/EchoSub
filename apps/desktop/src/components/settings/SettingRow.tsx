@@ -37,7 +37,7 @@ export function SettingsSection({
 export function SettingsPageHeader({ title, description }: { title: string; description?: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="text-2xl leading-tight font-semibold tracking-[-0.01em] text-foreground">
+      <h2 className="text-page font-semibold tracking-[-0.01em] text-foreground">
         {title}
       </h2>
       {description ? (
@@ -71,7 +71,7 @@ export function SettingRow({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="text-sm leading-5 font-medium text-foreground">{label}</div>
         {description ? (
-          <p className="mt-0.5 text-[12.5px] leading-[1.35] text-muted">{description}</p>
+          <p className="mt-0.5 text-detail leading-detail text-muted">{description}</p>
         ) : null}
       </div>
       <div
@@ -102,14 +102,14 @@ export function SettingsCard({ title, description, children, footer, id }: Setti
     <Card
       id={id}
       variant="transparent"
-      className="w-full gap-0 rounded-xl border border-solid border-separator bg-surface p-0 shadow-none"
+      className="es-surface w-full gap-0 p-0 shadow-none"
     >
       <Card.Header className="px-5 pt-4 pb-2">
-        <Card.Title className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em] text-foreground">
+        <Card.Title className="text-section leading-ui font-semibold tracking-[-0.01em] text-foreground">
           {title}
         </Card.Title>
         {description ? (
-          <Card.Description className="mt-0.5 text-[12.5px] leading-[1.4] text-muted">
+          <Card.Description className="mt-0.5 text-detail leading-ui text-muted">
             {description}
           </Card.Description>
         ) : null}

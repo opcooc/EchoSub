@@ -91,7 +91,7 @@ export function SourceBar() {
 
   return (
     <div
-      className="flex flex-wrap items-center gap-3 rounded-xl border border-separator bg-surface px-4 py-2.5"
+      className="es-bar"
       role="group"
       aria-label={t.live.sourceBarAria}
     >

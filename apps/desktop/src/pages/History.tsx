@@ -191,7 +191,7 @@ export function HistoryPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-[220px] flex-1 text-[12.5px] leading-[1.35] text-muted">
+        <p className="min-w-[220px] flex-1 text-detail leading-detail text-muted">
           {t.history.desc}
         </p>
         <div className="flex items-center gap-2">
@@ -234,7 +234,7 @@ export function HistoryPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-separator bg-surface px-4 py-2.5">
+      <div className="es-bar gap-2">
         <TextInputField
           hideLabel
           ariaLabel={t.history.searchAria}
@@ -308,7 +308,7 @@ export function HistoryPage() {
           checked={filters.finalsOnly}
           onChange={(checked) => void useHistoryStore.getState().setFilters({ finalsOnly: checked })}
         >
-          <span className="text-[12.5px] font-normal">{t.history.finalsOnly}</span>
+          <span className="text-detail font-normal">{t.history.finalsOnly}</span>
         </CheckboxField>
         <span className="ml-auto text-xs text-muted tabular-nums">
           {fmt(t.history.recordsCount, { n: total })}
@@ -337,7 +337,7 @@ export function HistoryPage() {
             aria-label={t.history.loading}
           >
             <Spinner size="md" />
-            <p className="text-[12.5px] leading-[1.35] text-muted">{t.history.loading}</p>
+            <p className="text-detail leading-detail text-muted">{t.history.loading}</p>
           </div>
         ) : !loading && !error && total === 0 ? (
           <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-4 px-4 text-center">
@@ -345,10 +345,10 @@ export function HistoryPage() {
               <>
                 <Search className="size-6 text-muted" aria-hidden="true" />
                 <div className="flex max-w-sm flex-col gap-2">
-                  <h2 className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+                  <h2 className="text-section leading-ui font-semibold tracking-[-0.01em]">
                     {t.history.noResultsTitle}
                   </h2>
-                  <p className="text-[12.5px] leading-[1.35] text-muted">{t.history.noResultsBody}</p>
+                  <p className="text-detail leading-detail text-muted">{t.history.noResultsBody}</p>
                 </div>
                 <Button variant="secondary" onPress={clearSearchAndFilters}>
                   {t.history.clearSearch}
@@ -358,10 +358,10 @@ export function HistoryPage() {
               <>
                 <HistoryIcon className="size-6 text-muted" aria-hidden="true" />
                 <div className="flex max-w-sm flex-col gap-2">
-                  <h2 className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+                  <h2 className="text-section leading-ui font-semibold tracking-[-0.01em]">
                     {t.history.emptyTitle}
                   </h2>
-                  <p className="text-[12.5px] leading-[1.35] text-muted">{t.history.emptyBody}</p>
+                  <p className="text-detail leading-detail text-muted">{t.history.emptyBody}</p>
                 </div>
                 <Button
                   variant="primary"
@@ -381,10 +381,10 @@ export function HistoryPage() {
               const label = dayLabel(group.records[0]?.createdAt ?? Date.now(), uiLang);
               return (
                 <section key={group.key} aria-label={label}>
-                  <h3 className="sticky top-0 z-10 -mx-1 bg-background px-1 py-1.5 text-[11px] font-semibold tracking-[0.05em] text-muted uppercase">
+                  <h3 className="sticky top-0 z-10 -mx-1 bg-background px-1 py-1.5 text-caption font-semibold tracking-[0.05em] text-muted uppercase">
                     {label}
                   </h3>
-                  <ul className="divide-y divide-separator overflow-hidden rounded-xl border border-separator bg-surface">
+                  <ul className="es-surface divide-y divide-separator overflow-hidden">
                     {group.records.map((record) => {
                       const expanded = expandedId === record.id;
                       return (
@@ -395,7 +395,7 @@ export function HistoryPage() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono text-[11px] leading-5 text-muted tabular-nums">
+                                <span className="font-mono text-caption leading-5 text-muted tabular-nums">
                                   {formatTime(record.createdAt)}
                                 </span>
                                 <Separator orientation="vertical" className="h-3" />
@@ -411,10 +411,10 @@ export function HistoryPage() {
                                   </Chip>
                                 ) : null}
                               </div>
-                              <p className="text-[12.5px] leading-[1.45] break-words text-muted">
+                              <p className="text-detail leading-body break-words text-muted">
                                 {record.sourceText}
                               </p>
-                              <p className="text-[14px] leading-[1.45] break-words text-foreground">
+                              <p className="text-sm leading-body break-words text-foreground">
                                 {record.translatedText}
                               </p>
                             </div>
@@ -505,8 +505,8 @@ export function HistoryPage() {
               );
             })}
 
-            <div className="flex flex-col items-center gap-2 py-2">
-              {items.length < total ? (
+            {items.length < total ? (
+              <div className="flex justify-center py-2">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -515,11 +515,8 @@ export function HistoryPage() {
                 >
                   {t.history.loadMore}
                 </Button>
-              ) : null}
-              <span className="text-xs text-muted tabular-nums">
-                {fmt(t.history.recordsCount, { n: total })}
-              </span>
-            </div>
+              </div>
+            ) : null}
           </div>
         )}
       </div>

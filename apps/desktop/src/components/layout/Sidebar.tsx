@@ -39,7 +39,7 @@ export function Sidebar() {
           fullWidth
           size="sm"
           variant="ghost"
-          className="h-8 justify-start gap-2 px-2 text-[13px] font-semibold tracking-[-0.01em]"
+          className="h-8 justify-start gap-2 px-2 text-body font-semibold tracking-[-0.01em]"
           onPress={() => navigate("live")}
           aria-label={t.common.appName}
         >
@@ -51,7 +51,7 @@ export function Sidebar() {
       </div>
 
       <nav aria-label={t.nav.work} className="flex flex-col gap-0.5 px-2">
-        <p className="px-2.5 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.05em] text-muted uppercase">
+        <p className="px-2.5 pt-3 pb-1.5 text-caption font-semibold tracking-[0.05em] text-muted uppercase">
           {t.nav.work}
         </p>
         {NAV_ITEMS.map((item) => {
@@ -63,7 +63,7 @@ export function Sidebar() {
               fullWidth
               size="sm"
               variant={active ? "secondary" : "ghost"}
-              className="relative h-8 justify-start gap-2 px-2.5 text-[13px]"
+              className="relative h-8 justify-start gap-2 px-2.5 text-body"
               aria-current={active ? "page" : undefined}
               onPress={() => navigate(item.page)}
             >
@@ -86,7 +86,7 @@ export function Sidebar() {
         <Separator className="mb-2" />
         <div className="flex flex-col gap-1.5 px-1">
           <EngineFooterChip />
-          <p className="px-1 text-[11px] leading-normal text-muted tabular-nums">
+          <p className="px-1 text-caption leading-normal text-muted tabular-nums">
             {t.common.appName} {info ? `v${info.version}` : "v0.1.0"}
           </p>
         </div>

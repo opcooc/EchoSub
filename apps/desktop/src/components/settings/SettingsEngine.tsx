@@ -195,7 +195,7 @@ export function SettingsEngine() {
             className="gap-x-4 gap-y-2"
           >
             <Radio value="local">
-              <Radio.Content className="group gap-2 text-[13px] leading-[1.35] font-medium">
+              <Radio.Content className="group gap-2 text-body leading-detail font-medium">
                 <Radio.Control
                   className={`size-4 shrink-0 rounded-full ${choiceControlClass(settings.engineType === "local")}`}
                 >
@@ -205,7 +205,7 @@ export function SettingsEngine() {
               </Radio.Content>
             </Radio>
             <Radio value="cloud">
-              <Radio.Content className="group gap-2 text-[13px] leading-[1.35] font-medium">
+              <Radio.Content className="group gap-2 text-body leading-detail font-medium">
                 <Radio.Control
                   className={`size-4 shrink-0 rounded-full ${choiceControlClass(settings.engineType === "cloud")}`}
                 >

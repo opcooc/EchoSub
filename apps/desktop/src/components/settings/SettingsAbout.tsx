@@ -188,7 +188,7 @@ export function SettingsAbout() {
             {licenses.map((item) => (
               <Accordion.Item key={item.id} id={item.id}>
                 <Accordion.Heading>
-                  <Accordion.Trigger className="px-0 py-3 text-[13px] leading-[1.4] font-medium">
+                  <Accordion.Trigger className="px-0 py-3 text-body leading-ui font-medium">
                     {item.title}
                     <Accordion.Indicator>
                       <ChevronDown />
@@ -196,7 +196,7 @@ export function SettingsAbout() {
                   </Accordion.Trigger>
                 </Accordion.Heading>
                 <Accordion.Panel>
-                  <Accordion.Body className="px-0 pt-0 pb-3 text-[12.5px] leading-[1.5] text-muted">
+                  <Accordion.Body className="px-0 pt-0 pb-3 text-detail leading-normal text-muted">
                     {item.body}
                   </Accordion.Body>
                 </Accordion.Panel>
@@ -261,7 +261,7 @@ export function SettingsAbout() {
         }
       >
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-[13px] leading-[1.4] text-muted">
+          <div className="flex items-center justify-center gap-2 py-8 text-body leading-ui text-muted">
             <Spinner size="sm" />
             {t.common.loading}
           </div>
@@ -287,10 +287,10 @@ export function SettingsAbout() {
                   <div className="flex min-w-0 items-start gap-2.5">
                     <span className="mt-0.5 shrink-0">{meta.icon}</span>
                     <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-[13px] leading-5 font-medium text-foreground">
+                      <span className="text-body leading-5 font-medium text-foreground">
                         {item.label}
                       </span>
-                      <span className="text-xs leading-[1.4] text-muted">{item.detail}</span>
+                      <span className="text-xs leading-ui text-muted">{item.detail}</span>
                     </div>
                   </div>
                   <Chip color={meta.color} variant="soft" size="sm" className="shrink-0">

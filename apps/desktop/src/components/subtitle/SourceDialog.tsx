@@ -9,17 +9,18 @@ import {
   Separator,
   Tabs,
 } from "@heroui/react";
-import { Info, Laptop, Mic, Smartphone, Volume2 } from "lucide-react";
+import { Info, Laptop, Smartphone, Volume2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckboxField,
   SelectField,
+  TextInputField,
 } from "@/components/common/Controls";
 import { captureConfigFromSettings } from "@/lib/defaults";
 import { languageLabel } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { errorText, toApiError } from "@/lib/ipc";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { notifySuccess } from "@/lib/notify";
 import { useLanguages } from "@/lib/useLanguages";
 import { useEngineStore } from "@/stores/engine";
 import { useSettingsStore } from "@/stores/settings";
@@ -30,10 +31,6 @@ type DesktopOutputMode = "app" | "system" | "off";
 type PlatformTab = "desktop" | "mobile";
 type MobileMode = "playback" | "loopback";
 
-const APP_OPTIONS = ["Zoom.exe", "Teams.exe", "chrome.exe", "WeChat.exe"];
-const OUTPUT_DEVICES = ["默认输出设备", "扬声器 (Realtek Audio)", "耳机 (AirPods Pro)"];
-const MIC_DEVICES = ["默认麦克风", "麦克风阵列 (Realtek Audio)", "USB Condenser Mic"];
-
 export function SourceDialog() {
   const { t, fmt, uiLang } = useI18n();
   const open = useUiStore((s) => s.sourceDialogOpen);
@@ -43,6 +40,7 @@ export function SourceDialog() {
   const startEngine = useEngineStore((s) => s.start);
   const setCaptureConfig = useEngineStore((s) => s.setCaptureConfig);
   const runtime = useEngineStore((s) => s.runtime);
+  const micLevel = useEngineStore((s) => s.levels.mic);
   const languages = useLanguages();
 
   const isMobilePlatform =
@@ -51,16 +49,14 @@ export function SourceDialog() {
   const [platformTab, setPlatformTab] = useState<PlatformTab>(isMobilePlatform ? "mobile" : "desktop");
   const [outputMode, setOutputMode] = useState<DesktopOutputMode>("app");
   const [mobileMode, setMobileMode] = useState<MobileMode>("playback");
-  const [outputApp, setOutputApp] = useState("Zoom.exe");
-  const [outputDevice, setOutputDevice] = useState("默认输出设备");
+  const [outputApp, setOutputApp] = useState("");
+  const [outputDevice, setOutputDevice] = useState(t.sourceDialog.devicePlaceholder);
   const [micEnabled, setMicEnabled] = useState(false);
-  const [micDevice, setMicDevice] = useState("默认麦克风");
+  const [micDevice, setMicDevice] = useState(t.sourceDialog.defaultMic);
   const [micLang, setMicLang] = useState("auto");
   const [micTargetLang, setMicTargetLang] = useState("en");
   const [micShowSource, setMicShowSource] = useState(true);
   const [micShowTranslation, setMicShowTranslation] = useState(true);
-  const [testing, setTesting] = useState(false);
-  const [testLevel, setTestLevel] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showLearn, setShowLearn] = useState(false);
   const [pending, setPending] = useState(false);
@@ -73,10 +69,10 @@ export function SourceDialog() {
     setOutputMode(
       !cfg.outputEnabled ? "off" : cfg.outputApp ? "app" : "system",
     );
-    setOutputApp(cfg.outputApp ?? "Zoom.exe");
-    setOutputDevice(cfg.outputDevice ?? "默认输出设备");
+    setOutputApp(cfg.outputApp ?? "");
+    setOutputDevice(cfg.outputDevice ?? t.sourceDialog.devicePlaceholder);
     setMicEnabled(cfg.micEnabled);
-    setMicDevice(cfg.micDevice ?? "默认麦克风");
+    setMicDevice(cfg.micDevice ?? t.sourceDialog.defaultMic);
     setMicLang(cfg.micLang ?? "auto");
     setMicTargetLang(
       cfg.micTargetLang ?? (settings.targetLang === "en" ? "zh" : "en"),
@@ -85,30 +81,9 @@ export function SourceDialog() {
     setMicShowTranslation(settings.micShowTranslation);
     setError(null);
     setShowLearn(false);
-    setTesting(false);
-    setTestLevel(0);
     setPending(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-
-  // Simulated live VU while "Test level" is active and the engine is idle.
-  useEffect(() => {
-    if (!testing) {
-      setTestLevel(0);
-      return;
-    }
-    const tick = setInterval(() => {
-      setTestLevel((prev) => {
-        const next = prev + (0.45 - prev) * 0.4 + (Math.random() - 0.42) * 0.35;
-        return Math.max(0.04, Math.min(0.95, next));
-      });
-    }, 140);
-    const stop = setTimeout(() => setTesting(false), 4000);
-    return () => {
-      clearInterval(tick);
-      clearTimeout(stop);
-    };
-  }, [testing]);
 
   const languageOptions = useMemo(
     () => [
@@ -132,6 +107,10 @@ export function SourceDialog() {
       setError(t.sourceDialog.atLeastOne);
       return;
     }
+    if (platformTab === "desktop" && outputMode === "app" && !outputApp.trim()) {
+      setError(t.sourceDialog.appPlaceholder);
+      return;
+    }
     setError(null);
     setPending(true);
     const cfg: CaptureConfig = {
@@ -140,7 +119,7 @@ export function SourceDialog() {
         platformTab === "desktop" && outputMode === "system" ? outputDevice : null,
       outputApp:
         platformTab === "desktop" && outputMode === "app"
-          ? outputApp
+          ? outputApp.trim()
           : platformTab === "mobile" && mobileMode === "loopback"
             ? "loopback"
             : null,
@@ -170,8 +149,7 @@ export function SourceDialog() {
       notifySuccess(t.toasts.started);
       close();
     } catch (err) {
-      setError(errorText(err));
-      notifyError(t.live.startFailedTitle, errorText(toApiError(err)));
+      setError(errorText(toApiError(err)));
     } finally {
       setPending(false);
     }
@@ -189,10 +167,10 @@ export function SourceDialog() {
         <Modal.Dialog className="p-4 sm:max-w-[512px]">
           <Modal.CloseTrigger aria-label={t.common.close} />
           <Modal.Header>
-            <Modal.Icon className="size-8 rounded-md bg-default text-foreground">
+            <Modal.Icon className="es-icon-tile">
               <Volume2 className="size-4" aria-hidden="true" />
             </Modal.Icon>
-            <Modal.Heading className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+            <Modal.Heading className="text-section leading-ui font-semibold tracking-[-0.01em]">
               {t.sourceDialog.title}
             </Modal.Heading>
           </Modal.Header>
@@ -253,19 +231,19 @@ export function SourceDialog() {
                   </RadioGroup>
 
                   {outputMode === "app" ? (
-                    <SelectField
+                    <TextInputField
                       label={t.sourceDialog.appLabel}
                       value={outputApp}
                       onChange={setOutputApp}
-                      options={APP_OPTIONS.map((id) => ({ id, label: id }))}
+                      placeholder={t.sourceDialog.appPlaceholder}
                     />
                   ) : null}
                   {outputMode === "system" ? (
-                    <SelectField
+                    <TextInputField
                       label={t.sourceDialog.deviceLabel}
                       value={outputDevice}
                       onChange={setOutputDevice}
-                      options={OUTPUT_DEVICES.map((id) => ({ id, label: id }))}
+                      placeholder={t.sourceDialog.devicePlaceholder}
                     />
                   ) : null}
                 </Tabs.Panel>
@@ -326,32 +304,20 @@ export function SourceDialog() {
                 <span className="font-medium">{t.sourceDialog.captureMic}</span>
               </CheckboxField>
 
-              <div className="flex items-end gap-2">
-                <SelectField
-                  label={t.sourceDialog.micDevice}
-                  value={micDevice}
-                  onChange={setMicDevice}
-                  isDisabled={!micEnabled}
-                  options={MIC_DEVICES.map((id) => ({ id, label: id }))}
-                  className="min-w-0 flex-1"
-                />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={!micEnabled}
-                  onPress={() => setTesting(true)}
-                >
-                  <Mic className="size-3.5" aria-hidden="true" />
-                  {testing ? t.sourceDialog.testingLevel : t.sourceDialog.testLevel}
-                </Button>
-              </div>
+              <TextInputField
+                label={t.sourceDialog.micDevice}
+                value={micDevice}
+                onChange={setMicDevice}
+                isDisabled={!micEnabled}
+                placeholder={t.sourceDialog.defaultMic}
+              />
 
               <div className="flex flex-wrap items-center gap-2">
                 <ProgressBar
-                  aria-label={t.sourceDialog.testLevel}
-                  value={Math.round((testing ? testLevel : 0) * 100)}
+                  aria-label={t.sourceDialog.micDevice}
+                  value={Math.round((runtime !== "idle" ? micLevel : 0) * 100)}
                   size="sm"
-                  color={testing && testLevel > 0.05 ? "success" : "default"}
+                  color={runtime !== "idle" && micLevel > 0.05 ? "success" : "default"}
                   className="w-24"
                 >
                   <ProgressBar.Track>
@@ -359,8 +325,8 @@ export function SourceDialog() {
                   </ProgressBar.Track>
                 </ProgressBar>
                 <span className="text-xs text-muted tabular-nums">
-                  {testing
-                    ? `${Math.round(testLevel * 100)}%`
+                  {runtime !== "idle"
+                    ? `${Math.round(micLevel * 100)}%`
                     : t.sourceDialog.testHint}
                 </span>
               </div>

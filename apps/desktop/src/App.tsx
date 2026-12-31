@@ -185,7 +185,7 @@ export default function App() {
 
   return (
     <>
-      <div className="flex h-screen w-screen overflow-hidden bg-background font-sans text-[13px] leading-normal tracking-[0.01em] text-foreground antialiased">
+      <div className="flex h-screen w-screen overflow-hidden bg-background font-sans text-body leading-normal tracking-[0.01em] text-foreground antialiased">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar />

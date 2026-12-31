@@ -49,13 +49,13 @@ export function SubtitleLine({ entry, settings, className }: SubtitleLineProps) 
     >
       <div className="flex items-center gap-1.5">
         <SpeakerChip speaker={entry.speaker} size="sm" />
-        <span className="text-[11px] leading-5 text-muted">
+        <span className="text-caption leading-5 text-muted">
           {entry.isFinal ? t.live.final : t.live.partial}
         </span>
       </div>
 
       {display.showSource && display.showTranslation && entry.source ? (
-        <p className="text-[12.5px] leading-[1.45] break-words text-muted" style={sourceStyle}>
+        <p className="text-detail leading-body break-words text-muted" style={sourceStyle}>
           {source}
         </p>
       ) : null}

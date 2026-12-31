@@ -56,7 +56,7 @@ export function Topbar() {
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-separator bg-background px-6">
       <div className="flex min-w-0 items-center gap-2.5">
-        <h1 className="truncate text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">{pageTitle}</h1>
+        <h1 className="truncate text-section leading-ui font-semibold tracking-[-0.01em]">{pageTitle}</h1>
         <StatusChip context="topbar" />
       </div>
 

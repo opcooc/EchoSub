@@ -167,15 +167,15 @@ export function TermsDialog() {
         <Modal.Dialog className="sm:max-w-[512px]">
           <Modal.CloseTrigger aria-label={t.common.close} />
           <Modal.Header>
-            <Modal.Icon className="size-8 rounded-md bg-default text-foreground">
+            <Modal.Icon className="es-icon-tile">
               <BookOpen className="size-4" aria-hidden="true" />
             </Modal.Icon>
-            <Modal.Heading className="text-[15px] leading-[1.4] font-semibold tracking-[-0.01em]">
+            <Modal.Heading className="text-section leading-ui font-semibold tracking-[-0.01em]">
               {t.settings.terms.title}
             </Modal.Heading>
           </Modal.Header>
           <Modal.Body className="flex flex-col gap-3">
-            <p className="text-[12.5px] leading-[1.45] text-muted">{t.settings.terms.desc}</p>
+            <p className="text-detail leading-body text-muted">{t.settings.terms.desc}</p>
             <TextAreaField
               hideLabel
               ariaLabel={t.settings.terms.title}
@@ -218,7 +218,7 @@ export function TermsDialog() {
                   {t.settings.terms.export}
                 </Button>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs leading-[1.4] text-muted">
+              <span className="inline-flex items-center gap-1.5 text-xs leading-ui text-muted">
                 <Upload className="size-3 shrink-0" aria-hidden="true" />
                 {t.settings.terms.desc}
               </span>
