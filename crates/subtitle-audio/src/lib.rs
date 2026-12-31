@@ -11,6 +11,8 @@ use std::sync::mpsc;
 use subtitle_protocol::ApiError;
 
 pub mod capture;
+pub mod file;
+pub mod wasapi;
 pub mod resampler;
 pub mod ring_buffer;
 pub mod vad;
@@ -22,6 +24,7 @@ pub use resampler::{
     downmix_to_mono, resample_to_16k_mono, rms, LinearResampler, TARGET_SAMPLE_RATE,
 };
 pub use ring_buffer::RingBuffer;
+pub use file::WavFileAudioSource;
 pub use vad::{EnergyVad, SpeechSegment, VadConfig};
 
 /// A block of PCM audio on its way through the pipeline.

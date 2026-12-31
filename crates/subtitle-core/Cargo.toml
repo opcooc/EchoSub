@@ -9,6 +9,7 @@ authors.workspace = true
 subtitle-protocol = { path = "../subtitle-protocol" }
 subtitle-asr = { path = "../subtitle-asr" }
 subtitle-mt = { path = "../subtitle-mt" }
+subtitle-audio = { path = "../subtitle-audio" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
@@ -21,6 +22,5 @@ test-support = ["subtitle-asr/test-support", "subtitle-mt/test-support"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
-subtitle-audio = { path = "../subtitle-audio" }
 subtitle-asr = { path = "../subtitle-asr", features = ["test-support"] }
 subtitle-mt = { path = "../subtitle-mt", features = ["test-support"] }

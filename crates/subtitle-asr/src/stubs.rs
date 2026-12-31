@@ -9,60 +9,13 @@ use subtitle_protocol::ApiError;
 
 #[cfg(any(test, feature = "test-support"))]
 use crate::MockAsrEngine;
+use crate::native::TinyAsrEngine;
 use crate::{AsrConfig, AsrEngine, AsrHypothesis};
 
 fn not_wired(message: &str) -> ApiError {
     ApiError::Engine(format!(
         "{message} not wired: see docs/realtime-subtitle-rust-architecture.md"
     ))
-}
-
-/// `tinyasr` — the default streaming ASR engine (tinyasr GGUF packs, 78-language
-/// automatic identification via built-in `tinylid` — 4-bit Whisper-tiny
-/// encoder ~4 MiB, C API `include/tinylid.h`, only listens to Silero VAD
-/// speech via `tinylid_set_vad` / `tinylid_speech`).
-///
-/// **TODO**: link `libtinyasr.a` (or the `tinyasr` crate) built with
-/// `--features c-api`, read `include/tinyasr.h` / `include/tinylid.h` (see
-/// [`crate::tinylid`]), and adapt
-/// "open sentence incremental text + sentence-end second pass" into
-/// [`AsrHypothesis`] (partial updates share one `utterance_id`; the endpoint
-/// emits `is_final = true`).
-#[derive(Clone, Debug, Default)]
-pub struct TinyAsrEngine {
-    _private: (),
-}
-
-impl TinyAsrEngine {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Fallible constructor: fails in this build because the backend is not linked.
-    pub fn try_load(_cfg: &AsrConfig) -> Result<Self, ApiError> {
-        Err(Self::not_wired_error())
-    }
-
-    pub fn not_wired_error() -> ApiError {
-        not_wired(
-            "tinyasr backend (link libtinyasr via `cargo build --release --features c-api` and \
-             implement the tinyasr -> AsrHypothesis adapter)",
-        )
-    }
-}
-
-impl AsrEngine for TinyAsrEngine {
-    fn name(&self) -> &str {
-        "tinyasr"
-    }
-
-    fn load(&mut self, _cfg: &AsrConfig) -> Result<(), ApiError> {
-        Err(Self::not_wired_error())
-    }
-
-    fn feed(&mut self, _pcm: &[f32], _now: Instant) -> Vec<AsrHypothesis> {
-        Vec::new()
-    }
 }
 
 /// `Qwen3-ASR 1.7B / 0.6B` GGUF — desktop high-accuracy tier on llama.cpp.
@@ -208,7 +161,7 @@ pub fn create_asr_engine(cfg: &AsrConfig) -> Result<Box<dyn AsrEngine>, ApiError
     }
     match name.as_str() {
         "tinyasr" | "tiny" => {
-            let mut engine = TinyAsrEngine::new();
+            let mut engine = TinyAsrEngine::from_env(cfg)?;
             engine.load(cfg)?;
             Ok(Box::new(engine))
         }
@@ -249,15 +202,10 @@ mod tests {
     #[test]
     fn stubs_report_not_wired_errors() {
         let cfg = AsrConfig::default();
-        assert_not_wired(TinyAsrEngine::try_load(&cfg).unwrap_err());
         assert_not_wired(Qwen3AsrEngine::try_load(&cfg).unwrap_err());
         assert_not_wired(WhisperAsrEngine::try_load(&cfg).unwrap_err());
         assert_not_wired(PlatformAsrEngine::try_load(&cfg).unwrap_err());
 
-        let mut tiny = TinyAsrEngine::new();
-        assert_eq!(tiny.name(), "tinyasr");
-        assert_not_wired(tiny.load(&cfg).unwrap_err());
-        assert!(tiny.feed(&[0.1; 160], Instant::now()).is_empty());
         assert_eq!(Qwen3AsrEngine::new().name(), "qwen3-asr");
         assert_eq!(WhisperAsrEngine::new().name(), "whisper.cpp");
         assert_eq!(PlatformAsrEngine::new().name(), "platform");
@@ -272,8 +220,10 @@ mod tests {
         let eng = create_asr_engine(&cfg).expect("mock engine");
         assert_eq!(eng.name(), "mock");
 
-        let cfg = AsrConfig::default(); // tinyasr
-        assert_not_wired(create_asr_engine(&cfg).err().unwrap());
+        let cfg = AsrConfig::default(); // tinyasr: without runtime config it errors clearly
+        if std::env::var_os("ECHOSUB_AUDIO_CPP_CLI").is_none() && std::env::var_os("ECHOSUB_MODELS_DIR").is_none() {
+            assert!(matches!(create_asr_engine(&cfg), Err(ApiError::Engine(_))));
+        }
 
         let cfg = AsrConfig {
             engine: "does-not-exist".into(),

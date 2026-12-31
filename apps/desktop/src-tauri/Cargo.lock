@@ -1087,7 +1087,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "echosub-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4206,19 +4206,32 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "subtitle-asr"
-version = "0.1.0"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "subtitle-protocol",
+ "tinyasr",
+]
+
+[[package]]
+name = "subtitle-audio"
+version = "0.2.0"
 dependencies = [
  "serde",
  "subtitle-protocol",
+ "windows",
 ]
 
 [[package]]
 name = "subtitle-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
  "subtitle-asr",
+ "subtitle-audio",
  "subtitle-mt",
  "subtitle-protocol",
  "tokio",
@@ -4227,7 +4240,7 @@ dependencies = [
 
 [[package]]
 name = "subtitle-mt"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "reqwest 0.12.28",
  "serde",
@@ -4237,14 +4250,14 @@ dependencies = [
 
 [[package]]
 name = "subtitle-protocol"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "subtitle-storage"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -4974,6 +4987,12 @@ checksum = "2c9d3793400a45f954c52e73d068316d76b6f4e36977e3fcebb13a2721e80237"
 dependencies = [
  "crunchy",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "535bb570b41437c9e33f180bcd2a36182c0c6a312b115cfb6cdaa7f48ab85a22"
 
 [[package]]
 name = "tinystr"

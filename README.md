@@ -212,6 +212,27 @@ pnpm install && pnpm start      # expo start；pnpm android / pnpm ios；pnpm ty
 - **签名策略（免费/公有方案）**：不购买商业证书也可以分发——macOS 使用 ad-hoc 签名（`APPLE_SIGNING_IDENTITY=-`，免 Apple Developer 账号；首次打开需右键→打开或 `xattr -dr com.apple.quarantine /Applications/EchoSub.app`）；Windows 不签名，SmartScreen 提示时点「更多信息→仍要运行」；Linux 无需签名，Release 附带 `SHA256SUMS`；Android 使用公有 debug keystore（可安装，仅测试）。想要“双击即装、无警告”的正式签名需自备证书（Apple Developer $99/年、Windows OV/EV 证书或 SignPath 等开源资助），配置到下方 Secrets 即自动启用。
 - macOS 签名/公证为可选 Secrets：`APPLE_CERTIFICATE`、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_SIGNING_IDENTITY`、`APPLE_ID`、`APPLE_PASSWORD`、`APPLE_TEAM_ID`。未配置时使用 ad-hoc 签名（`APPLE_SIGNING_IDENTITY=-`），首次打开需在「系统设置 → 隐私与安全性」放行。
 
+### 5.8 原生推理引擎（Windows 已接入，其他平台待接入）
+
+实时字幕真实链路（Windows）：
+
+- **音频采集**：`crates/subtitle-audio/src/wasapi.rs` — WASAPI 共享模式系统回环（`AUDCLNT_STREAMFLAGS_LOOPBACK`）与默认麦克风采集，混音格式（48 kHz 立体声 float 或 PCM16）经 `LinearResampler` 转为 16 kHz 单声道 f32。
+- **TinyLID 语种识别**：`crates/subtitle-asr/src/native.rs` 使用 `tinyasr` crate 的 `lid` 模块加载 `tinylid.bin.gz`（gzip 解压后 TLID v1），只对 VAD 切出的语音片段做语种判定，再匹配对应的 TinyASR 语言包。
+- **TinyASR GGUF 识别**：调用 `runtime/audiocpp/audiocpp_cli.exe`（audio.cpp v0.9.10-preview，`--task asr --family tinyasr --model <pack>`，含内置 Silero VAD），按 2 s 间隔输出进行中部分结果、静音 700 ms 端点输出最终结果。
+- **Hy-MT3 翻译**：`crates/subtitle-mt/src/llama.rs` 启动常驻 `runtime/llama/llama-server.exe`（llama.cpp b13854 CPU），通过本地 HTTP `/completion` 使用精确 StreamRevise prompt + Hy-MT3 chat template、贪心解码与 stop token 120020，单句翻译约 0.4–1 s。
+
+运行时目录（已加入 `.gitignore`，脚本/手动安装）：
+
+| 目录 | 内容 | 来源 |
+|---|---|---|
+| `runtime/llama/` | `llama-server.exe`、`llama.dll`、`ggml*.dll`、`libomp.dll` 等 | `ggml-org/llama.cpp` release `b13854` 的 `llama-b13854-bin-win-cpu-x64.zip`（27,841,308 B，SHA256 `f544e3e2…29628`） |
+| `runtime/audiocpp/` | `audiocpp_cli.exe`、VC 运行库 DLL、`model_specs/` | `0xShug0/audio.cpp` release `v0.9.10-preview` 的 `audio-v0.9.10-preview-bin-windows-x64-cpu.zip`（41,114,352 B，SHA256 `77d6a943…f8d94`） |
+
+- 应用按顺序在这些位置查找运行时：`ECHOSUB_RUNTIME_DIR` → 当前目录/可执行文件各级父目录下的 `runtime/` → `%LOCALAPPDATA%\com.echosub.app\runtime`。
+- 模型位于 `%LOCALAPPDATA%\com.echosub.app\models`：Hy-MT3 GGUF、`tinyasr-*.gguf` 语言包（en/ru/uk、zh）、`tinylid.bin.gz`。
+- **无音频端点环境的验证模式**：设置 `ECHOSUB_AUDIO_FILE=<16 kHz 单声道 WAV>` 时，输出音轨改为按实时节奏回放该 WAV，仍走完整 VAD → TinyLID → TinyASR → Hy-MT3 → 字幕/历史链路（用于 CI/无声卡机器验证）。
+- 已知限制：Windows 11 进程级回环（指定单个应用）暂未实现，`指定应用` 目前退回整机系统回环；macOS CoreAudio / Android 采集仍为桩实现。
+
 ## 6. HeroUI 默认主题约束（硬性）
 
 - **只使用 HeroUI 默认主题**（`@heroui/styles` 的 OKLCH 变量 / heroui-native 默认主题）；**禁止**写死 hex/rgb/oklch 色值、**禁止**新增 `--*` 自定义 token、**禁止**用自定义 CSS 覆盖组件外观。
@@ -266,7 +287,9 @@ pnpm install && pnpm start      # expo start；pnpm android / pnpm ios；pnpm ty
 | 组件 | 许可证 |
 |---|---|
 | `llama.cpp`（动态库，含 `libomp.dll` 来自 LLVM） | MIT / Apache-2.0 with LLVM-exception |
-| `tinyasr` 引擎 / TinyLID（`TelegramMessenger/TinyASR`，模型远端下载） | Apache-2.0 |
+| `tinyasr` 模型 / TinyLID（`TelegramMessenger/TinyASR`，模型远端下载） | Apache-2.0 |
+| `tinyasr` Rust crate（TinyLID 推理，`dkaraush/tinyasr`） | GPL-3.0-or-later |
+| `audio.cpp`（TinyASR-GGUF 推理运行时） | Apache-2.0 |
 | TinyASR-GGUF 语言包（`amx-community/TinyASR-GGUF`，远端下载） | GPL-3.0 |
 | `Hy-MT3-1.8B-StreamRevise`、Qwen3 / Qwen2.5、Qwen3-ASR 权重 | Apache-2.0 |
 | `whisper.cpp`（代码与 ggml 权重） | MIT |

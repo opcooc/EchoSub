@@ -69,16 +69,15 @@ pub trait AudioCapture: AudioSource {
 
 /// Windows WASAPI loopback capture (system output / remote participants).
 ///
-/// Supports selecting a render device and, on Windows 11, a target process
-/// (`process`, e.g. `"Zoom.exe"`) for process-tree loopback.
-/// See the module docs for the full WASAPI TODO list.
-#[derive(Debug, Clone, Default)]
+/// Captures the default render endpoint in shared mode with
+/// `AUDCLNT_STREAMFLAGS_LOOPBACK`, resampled to 16 kHz mono.
+#[derive(Default)]
 pub struct WasapiLoopbackCapture {
     /// Render device id or friendly name (`None` = default render device).
     pub device: Option<String>,
-    /// Win11 process loopback target, e.g. `"Zoom.exe"`.
+    /// Win11 process loopback target, e.g. `"Zoom.exe"` (reserved; system loopback is used).
     pub process: Option<String>,
-    running: bool,
+    control: Option<crate::wasapi::WasapiControl>,
 }
 
 impl WasapiLoopbackCapture {
@@ -86,18 +85,8 @@ impl WasapiLoopbackCapture {
         Self {
             device,
             process,
-            running: false,
+            control: None,
         }
-    }
-
-    /// The error returned by [`AudioSource::start`] in this build.
-    pub fn not_wired_error() -> ApiError {
-        ApiError::Engine(
-            "WASAPI loopback capture not wired in this build (TODO: link the `windows` crate, \
-             IAudioClient + AUDCLNT_STREAMFLAGS_LOOPBACK / Win11 process loopback, resample to \
-             16 kHz mono)"
-                .to_string(),
-        )
     }
 }
 
@@ -106,16 +95,25 @@ impl AudioSource for WasapiLoopbackCapture {
         AudioSourceKind::OutputAudio
     }
 
-    fn start(&mut self, _tx: mpsc::Sender<AudioChunk>) -> Result<(), ApiError> {
-        Err(Self::not_wired_error())
+    fn start(&mut self, tx: mpsc::Sender<AudioChunk>) -> Result<(), ApiError> {
+        if self.control.as_ref().map(|c| c.is_running()).unwrap_or(false) {
+            return Ok(());
+        }
+        self.control = Some(crate::wasapi::start_wasapi_capture(
+            AudioSourceKind::OutputAudio,
+            tx,
+        )?);
+        Ok(())
     }
 
     fn stop(&mut self) {
-        self.running = false;
+        if let Some(mut c) = self.control.take() {
+            c.stop();
+        }
     }
 
     fn is_running(&self) -> bool {
-        self.running
+        self.control.as_ref().map(|c| c.is_running()).unwrap_or(false)
     }
 }
 
@@ -130,29 +128,19 @@ impl AudioCapture for WasapiLoopbackCapture {
 }
 
 /// Windows WASAPI microphone capture (local user / "mine" subtitles).
-/// **TODO**: see the module docs; same WASAPI plumbing as loopback without
-/// the loopback flag.
-#[derive(Debug, Clone, Default)]
+#[derive(Default)]
 pub struct WasapiMicCapture {
     /// Capture device id or friendly name (`None` = default capture device).
     pub device: Option<String>,
-    running: bool,
+    control: Option<crate::wasapi::WasapiControl>,
 }
 
 impl WasapiMicCapture {
     pub fn new(device: Option<String>) -> Self {
         Self {
             device,
-            running: false,
+            control: None,
         }
-    }
-
-    pub fn not_wired_error() -> ApiError {
-        ApiError::Engine(
-            "WASAPI microphone capture not wired in this build (TODO: link the `windows` crate \
-             and IAudioClient capture, surface permission denial as ApiError::Permission)"
-                .to_string(),
-        )
     }
 }
 
@@ -161,16 +149,25 @@ impl AudioSource for WasapiMicCapture {
         AudioSourceKind::Microphone
     }
 
-    fn start(&mut self, _tx: mpsc::Sender<AudioChunk>) -> Result<(), ApiError> {
-        Err(Self::not_wired_error())
+    fn start(&mut self, tx: mpsc::Sender<AudioChunk>) -> Result<(), ApiError> {
+        if self.control.as_ref().map(|c| c.is_running()).unwrap_or(false) {
+            return Ok(());
+        }
+        self.control = Some(crate::wasapi::start_wasapi_capture(
+            AudioSourceKind::Microphone,
+            tx,
+        )?);
+        Ok(())
     }
 
     fn stop(&mut self) {
-        self.running = false;
+        if let Some(mut c) = self.control.take() {
+            c.stop();
+        }
     }
 
     fn is_running(&self) -> bool {
-        self.running
+        self.control.as_ref().map(|c| c.is_running()).unwrap_or(false)
     }
 }
 
@@ -300,17 +297,19 @@ mod tests {
     #[test]
     fn platform_stubs_return_engine_errors() {
         let (tx, _rx) = mpsc::channel();
-        let mut loopback = WasapiLoopbackCapture::new(None, Some("Zoom.exe".into()));
+        let loopback = WasapiLoopbackCapture::new(None, Some("Zoom.exe".into()));
         assert_eq!(loopback.kind(), AudioSourceKind::OutputAudio);
         assert_eq!(loopback.backend_name(), "WASAPI loopback");
-        let err = loopback.start(tx.clone()).unwrap_err();
-        assert!(matches!(err, ApiError::Engine(ref m) if m.contains("not wired")));
-        assert!(!loopback.is_running());
-
-        let mut mic = WasapiMicCapture::new(None);
-        assert_eq!(mic.kind(), AudioSourceKind::Microphone);
-        let err = mic.start(tx.clone()).unwrap_err();
-        assert!(matches!(err, ApiError::Engine(ref m) if m.contains("not wired")));
+        #[cfg(not(target_os = "windows"))]
+        {
+            let mut loopback = loopback;
+            let err = loopback.start(tx.clone()).unwrap_err();
+            assert!(matches!(err, ApiError::Engine(_)));
+            let mut mic = WasapiMicCapture::new(None);
+            assert_eq!(mic.kind(), AudioSourceKind::Microphone);
+            let err = mic.start(tx.clone()).unwrap_err();
+            assert!(matches!(err, ApiError::Engine(_)));
+        }
 
         let mut core = CoreAudioCapture::new(AudioSourceKind::Microphone);
         let err = core.start(tx.clone()).unwrap_err();

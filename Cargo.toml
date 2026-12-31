@@ -14,7 +14,7 @@ members = [
 exclude = ["apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "LicenseRef-MITNC-1.0"
 authors = ["EchoSub"]
@@ -32,3 +32,6 @@ chrono = { version = "0.4", features = ["serde"] }
 lto = true
 codegen-units = 1
 panic = "abort"
+
+[profile.dev.package.tinyasr]
+opt-level = 3

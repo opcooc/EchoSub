@@ -224,6 +224,62 @@ async fn apply_settings_side_effects(
 // Capture / engine control
 // ---------------------------------------------------------------------------
 
+/// Locate a native runtime executable in the repository/runtime directories or
+/// the app-local runtime directory.
+fn resolve_runtime_tool(state: &AppState, subdir: &str, file: &str) -> Option<PathBuf> {
+    let mut bases: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = std::env::var_os("ECHOSUB_RUNTIME_DIR") {
+        bases.push(PathBuf::from(dir));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        bases.push(cwd.join("runtime"));
+        if let Some(parent) = cwd.parent() {
+            bases.push(parent.join("runtime"));
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let mut dir = exe.parent().map(Path::to_path_buf);
+        for _ in 0..8 {
+            let Some(d) = dir else { break };
+            bases.push(d.join("runtime"));
+            dir = d.parent().map(Path::to_path_buf);
+        }
+    }
+    bases.push(state.paths.app_local.join("runtime"));
+    bases.push(state.paths.resources.join("runtime"));
+    for base in bases {
+        let with_sub = base.join(subdir).join(file);
+        if with_sub.is_file() {
+            return Some(with_sub);
+        }
+        let flat = base.join(file);
+        if flat.is_file() {
+            return Some(flat);
+        }
+    }
+    None
+}
+
+/// Build the native engine configuration for the next capture start.
+fn resolve_engine_config(state: &AppState) -> subtitle_core::EngineRuntimeConfig {
+    let settings = state.settings_snapshot();
+    let models_dir = state.paths.models.clone();
+    let mt_model_path = crate::models::find(&settings.local_model_id)
+        .map(|m| crate::models::target_path(&models_dir, m))
+        .filter(|p| p.is_file());
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get().clamp(2, 6))
+        .unwrap_or(4);
+    subtitle_core::EngineRuntimeConfig {
+        models_dir,
+        mt_model_path,
+        audio_cpp_cli: resolve_runtime_tool(state, "audiocpp", "audiocpp_cli.exe"),
+        llama_server: resolve_runtime_tool(state, "llama", "llama-server.exe"),
+        local_model_id: settings.local_model_id.clone(),
+        threads,
+    }
+}
+
 #[tauri::command]
 pub async fn start_capture(
     state: State<'_, AppState>,
@@ -241,18 +297,16 @@ pub async fn start_capture(
             missing.join("、")
         )));
     }
-    // The core currently has a single target language; honour the mic target
-    // language when it is a valid code.
-    if let Some(target) = cfg
-        .mic_target_lang
-        .as_deref()
-        .map(str::trim)
-        .filter(|t| !t.is_empty() && subtitle_mt::zh_name(t).is_some())
-    {
-        if let Err(err) = state.core.set_target_lang(target).await {
-            log::warn!("apply mic_target_lang failed: {err}");
+    // Apply the persisted target language (topbar / settings) to the core.
+    let target_lang = state.settings_snapshot().target_lang;
+    if subtitle_mt::zh_name(&target_lang).is_some() {
+        if let Err(err) = state.core.set_target_lang(&target_lang).await {
+            log::warn!("apply targetLang failed: {err}");
         }
     }
+    // Resolve native engines (TinyASR via audio.cpp, Hy-MT3 via llama-server)
+    // right before start so model changes are picked up.
+    state.core.set_engine_config(resolve_engine_config(&state));
     state.core.start(&cfg).await?;
 
     // Persist the capture choices so the tray / shortcut can restart with the
@@ -262,9 +316,6 @@ pub async fn start_capture(
         s.capture_mic = cfg.mic_enabled;
         s.mic_show_source = cfg.show_mic_source;
         s.mic_show_translation = cfg.show_mic_translation;
-        if let Some(target) = cfg.mic_target_lang.as_ref().filter(|t| !t.trim().is_empty()) {
-            s.target_lang = target.trim().to_string();
-        }
     }) {
         log::warn!("persist capture settings failed: {err}");
     }
@@ -375,6 +426,7 @@ pub async fn load_model(state: State<'_, AppState>, path: String) -> ApiResult<(
             }
         }
     }
+    state.core.set_engine_config(resolve_engine_config(&state));
     state.core.load_model(&resolved).await
 }
 
@@ -1044,7 +1096,7 @@ pub fn get_app_info(app: AppHandle) -> ApiResult<AppInfo> {
 }
 
 #[tauri::command]
-pub fn get_diagnostics(app: AppHandle, state: State<'_, AppState>) -> ApiResult<DiagnosticsReport> {
+pub fn get_diagnostics(_app: AppHandle, state: State<'_, AppState>) -> ApiResult<DiagnosticsReport> {
     let settings = state.settings_snapshot();
     let mut items: Vec<DiagnosticsItem> = Vec::new();
 
@@ -1074,34 +1126,30 @@ pub fn get_diagnostics(app: AppHandle, state: State<'_, AppState>) -> ApiResult<
         },
     });
 
-    // 3. GPU / inference backend
+    // 3. Native inference runtime (llama.cpp llama-server + audio.cpp TinyASR)
     let metrics = state.core.metrics();
-    let runtime_dir = resolve_runtime_dir(&app);
-    let has_llama = runtime_dir
-        .as_ref()
-        .map(|d| dir_contains_any(d, &["llama.dll", "libllama.dylib", "libllama.so", "ggml-vulkan.dll"]))
-        .unwrap_or(false);
+    let llama_exe = resolve_runtime_tool(&state, "llama", "llama-server.exe");
+    let audiocpp_exe = resolve_runtime_tool(&state, "audiocpp", "audiocpp_cli.exe");
+    let has_runtime = llama_exe.is_some() && audiocpp_exe.is_some();
     let backend = metrics
         .backend
         .clone()
-        .unwrap_or_else(|| "unavailable".to_string());
+        .unwrap_or_else(|| "idle".to_string());
     items.push(DiagnosticsItem {
         id: "gpu".into(),
-        status: if has_llama { "ok".into() } else { "warn".into() },
-        label: "GPU 后端".into(),
-        detail: if has_llama {
-            format!(
-                "推理运行库已找到（{}）· 设置：{} · 当前后端：{backend}",
-                runtime_dir
-                    .map(|d| d.display().to_string())
-                    .unwrap_or_default(),
-                settings.inference_backend
-            )
-        } else {
-            format!(
-                "未检测到 llama/ggml 运行库（原生推理未链接，后端：{backend}）；设置：{}",
-                settings.inference_backend
-            )
+        status: if has_runtime { "ok".into() } else { "warn".into() },
+        label: "推理运行时".into(),
+        detail: match (has_runtime, &llama_exe, &audiocpp_exe) {
+            (true, Some(llama), Some(audio)) => format!(
+                "llama.cpp + audio.cpp (TinyASR) 已就绪 · {} · {} · 当前后端：{backend}",
+                llama.display(),
+                audio.display()
+            ),
+            _ => format!(
+                "缺少原生推理运行时（llama-server: {} / audiocpp_cli: {}），请运行 scripts/bootstrap 安装",
+                llama_exe.map(|p| p.display().to_string()).unwrap_or_else(|| "未找到".into()),
+                audiocpp_exe.map(|p| p.display().to_string()).unwrap_or_else(|| "未找到".into()),
+            ),
         },
     });
 
@@ -1137,7 +1185,7 @@ pub fn get_diagnostics(app: AppHandle, state: State<'_, AppState>) -> ApiResult<
     let en = pack_installed("en");
     items.push(DiagnosticsItem {
         id: "langpacks".into(),
-        status: if zh && en { "ok".into() } else { "warn".into() },
+        status: if zh || en { "ok".into() } else { "warn".into() },
         label: "语言包".into(),
         detail: format!(
             "TinyASR GGUF 语言包 — 中文：{} / 英语：{}（未安装时需联网下载）",
@@ -1234,28 +1282,6 @@ pub fn get_diagnostics(app: AppHandle, state: State<'_, AppState>) -> ApiResult<
         items,
         generated_at: now_ms(),
     })
-}
-
-fn resolve_runtime_dir(app: &AppHandle) -> Option<PathBuf> {
-    // Runtime DLLs (llama.dll / ggml-vulkan.dll / libomp.dll) are expected
-    // next to the executable or in <app_local>/runtime.
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            if dir_contains_any(dir, &["llama.dll", "libllama.dylib", "libllama.so", "ggml-vulkan.dll"]) {
-                return Some(dir.to_path_buf());
-            }
-        }
-    }
-    let runtime = app.path().app_local_data_dir().ok()?.join("runtime");
-    if runtime.exists() {
-        Some(runtime)
-    } else {
-        None
-    }
-}
-
-fn dir_contains_any(dir: &Path, names: &[&str]) -> bool {
-    names.iter().any(|n| dir.join(n).exists())
 }
 
 fn disk_diagnostics(models_dir: &Path) -> DiagnosticsItem {
@@ -1405,6 +1431,7 @@ mod tests {
             models: tmp.join("models"),
             exports: tmp.join("exports"),
             logs: tmp.join("logs"),
+            resources: tmp.clone(),
         };
         let settings = AppSettings::default();
         let core = CoreHandle::new(&settings).unwrap();

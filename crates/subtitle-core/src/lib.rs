@@ -34,6 +34,8 @@ pub use pipeline::{detect_language, Pipeline};
 #[cfg(any(test, feature = "test-support"))]
 pub use pipeline::{DEFAULT_MINE_SCRIPT, DEFAULT_THEIR_SCRIPT};
 pub use revision::{RevisionChain, DEFAULT_HISTORY_CAP};
-pub use runtime::{CoreRuntime, DEFAULT_DEBOUNCE_MS, MAX_DEBOUNCE_MS, MIN_DEBOUNCE_MS};
+pub use runtime::{
+    CoreRuntime, EngineRuntimeConfig, DEFAULT_DEBOUNCE_MS, MAX_DEBOUNCE_MS, MIN_DEBOUNCE_MS,
+};
 #[cfg(any(test, feature = "test-support"))]
 pub use runtime::MOCK_MODEL_ID;

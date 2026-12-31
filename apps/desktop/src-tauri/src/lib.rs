@@ -188,6 +188,9 @@ fn resolve_paths(app: &AppHandle) -> Result<AppPaths, Box<dyn std::error::Error>
     let models = app_local.join("models");
     let exports = app_data.join("exports");
     let logs = app_local.join("logs");
+    let resources = resolver
+        .resource_dir()
+        .unwrap_or_else(|_| app_local.clone());
     Ok(AppPaths {
         app_data,
         app_local,
@@ -195,6 +198,7 @@ fn resolve_paths(app: &AppHandle) -> Result<AppPaths, Box<dyn std::error::Error>
         models,
         exports,
         logs,
+        resources,
     })
 }
 

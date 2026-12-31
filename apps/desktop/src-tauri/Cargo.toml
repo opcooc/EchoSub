@@ -1,6 +1,6 @@
 [package]
 name = "echosub-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "EchoSub desktop shell (Tauri v2) — real-time meeting subtitle translation"
 authors = ["EchoSub"]
 license = "LicenseRef-MITNC-1.0"
@@ -67,3 +67,6 @@ tauri-plugin-window-state = "2.5"
 [features]
 # This feature is used for production builds or when a dev server is not specified, DO NOT REMOVE!!
 custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev.package.tinyasr]
+opt-level = 3

@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../../../runtime/llama/": "runtime/llama/",
+      "../../../runtime/audiocpp/": "runtime/audiocpp/"
+    }
+  }
+}

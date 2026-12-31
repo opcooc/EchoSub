@@ -22,6 +22,7 @@ use subtitle_protocol::ApiError;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod mock;
+pub mod native;
 pub mod stubs;
 pub mod tinylid;
 
@@ -29,8 +30,9 @@ pub mod tinylid;
 pub use mock::{
     default_script, silence, speech_tone, MockAsrConfig, MockAsrEngine, DEFAULT_PARTIAL_FRACTIONS,
 };
+pub use native::TinyAsrEngine;
 pub use stubs::{
-    create_asr_engine, PlatformAsrEngine, Qwen3AsrEngine, TinyAsrEngine, WhisperAsrEngine,
+    create_asr_engine, PlatformAsrEngine, Qwen3AsrEngine, WhisperAsrEngine,
 };
 pub use tinylid::{
     TinyLidEngine, TinyLidProcessor, TinyLidResult, TINYLID_LANGUAGE_COUNT, TINYLID_MODEL_FILE,
@@ -112,6 +114,11 @@ pub trait AsrEngine: Send {
 
     /// Drop any in-progress utterance state.
     fn reset(&mut self) {}
+
+    /// Latest VAD-gated language detection result: (code, confidence, pack_available).
+    fn detected_language(&self) -> Option<(String, f32, bool)> {
+        None
+    }
 }
 
 #[cfg(test)]

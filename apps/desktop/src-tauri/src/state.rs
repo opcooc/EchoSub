@@ -33,6 +33,8 @@ pub struct AppPaths {
     pub exports: PathBuf,
     /// Log directory.
     pub logs: PathBuf,
+    /// Tauri bundled resource directory (native runtimes under `runtime/`).
+    pub resources: PathBuf,
 }
 
 pub struct AppState {

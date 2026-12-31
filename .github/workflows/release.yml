@@ -209,6 +209,25 @@ jobs:
           fs.writeFileSync(cargo, text.replace(/^version\s*=\s*"[^"]+"/m, `version = "${v}"`));
           NODE
 
+      # Windows: fetch the bundled native inference runtimes (llama.cpp + audio.cpp).
+      # They are bundled as Tauri resources (tauri.windows.conf.json); models stay remote-only.
+      - name: Fetch native inference runtimes (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p runtime/llama runtime/audiocpp
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/llama.zip" \
+            "https://github.com/ggml-org/llama.cpp/releases/download/b13854/llama-b13854-bin-win-cpu-x64.zip"
+          echo "f544e3e27ed9ae541d3a75f07b5b4deb45d5852bf6c1224ee310e87e40429628  $RUNNER_TEMP/llama.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/llama.zip" -d runtime/llama
+          find runtime/llama -maxdepth 1 -name "*.exe" ! -name "llama-server.exe" -delete
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/audiocpp.zip" \
+            "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.10-preview/audio-v0.9.10-preview-bin-windows-x64-cpu.zip"
+          echo "77d6a943eaa561cc606d58938423caf5c34e3af2133cc8ec89b89573eedf8d94  $RUNNER_TEMP/audiocpp.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/audiocpp.zip" -d runtime/audiocpp
+          rm -f runtime/audiocpp/audiocpp_server.exe runtime/audiocpp/audiocpp_gguf.exe
+          ls -la runtime/llama runtime/audiocpp | head -20
+
       - name: Install desktop dependencies
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
@@ -355,7 +374,7 @@ jobs:
           body: |
             EchoSub ${{ env.RELEASE_TAG }} 自动构建产物。
 
-            - Windows: NSIS `.exe` + MSI `.msi`（x64）
+            - Windows: NSIS `.exe` + MSI `.msi`（x64；内置 llama.cpp + audio.cpp 原生推理运行时，模型仍需首次启动联网下载）
             - macOS: Universal `.dmg` + `.app.zip`（Apple Silicon + Intel，最低 macOS 10.15）
             - Linux: AppImage + `.deb`（x64）
             - Android: debug APK（Expo 移动端；原生桥接 M3）
@@ -371,3 +390,5 @@ jobs:
             > **Android**：debug 签名 APK，安装前需允许「未知来源」，仅用于测试。
             >
             > 所有文件可在 `SHA256SUMS` 中核对校验和。
+            >
+            > 说明：Windows 版已接入原生实时字幕引擎（WASAPI + TinyLID + TinyASR-GGUF + Hy-MT3/llama.cpp）；macOS / Linux 版当前仅含界面与核心预览，原生音频采集与推理运行时待接入。

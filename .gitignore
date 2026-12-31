@@ -49,3 +49,7 @@ runtime/*.so
 runtime/**/*.dll
 runtime/**/*.dylib
 runtime/**/*.so
+
+# Native inference runtimes (downloaded by scripts/bootstrap, never committed)
+runtime/audiocpp/
+runtime/llama/

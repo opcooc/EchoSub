@@ -179,6 +179,11 @@ impl CoreHandle {
         self.runtime.subscribe()
     }
 
+    /// Supply the native engine configuration (model files + runtime binaries).
+    pub fn set_engine_config(&self, cfg: subtitle_core::EngineRuntimeConfig) {
+        self.runtime.set_engine_config(cfg);
+    }
+
     pub async fn start(&self, cfg: &CaptureConfig) -> ApiResult<()> {
         self.runtime.start(cfg.clone()).await
     }
@@ -203,9 +208,8 @@ impl CoreHandle {
         self.runtime.set_source_lang(lang)
     }
 
-    /// Validate a local model file and report an explicit error: the native
-    /// llama.cpp / TinyASR inference runtime is not linked in this build, so
-    /// no model is reported as loaded until the real engine is wired.
+    /// Validate a local model file. The native engines (llama-server for
+    /// Hy-MT3, audio.cpp for TinyASR) are loaded when capture starts.
     pub async fn load_model(&self, path: &Path) -> ApiResult<()> {
         if !path.is_file() {
             return Err(not_found(format!("模型文件不存在：{}", path.display())));
@@ -217,9 +221,15 @@ impl CoreHandle {
             .file_name()
             .and_then(|s| s.to_str())
             .unwrap_or("model");
-        Err(subtitle_protocol::ApiError::Engine(format!(
-            "本地推理引擎尚未接入：无法加载 {file_name}（llama.cpp / TinyASR 原生绑定未链接）"
-        )))
+        let size_mb = std::fs::metadata(path).map(|m| m.len() as f64 / 1048576.0).unwrap_or(0.0);
+        self.runtime.event_bus().emit(AppEvent::EngineStatus(EngineStatus {
+            state: EngineState::Idle,
+            backend: Some("tinyasr+llama.cpp".to_string()),
+            vram_mb: None,
+            model_id: Some(file_name.to_string()),
+            message: Some(format!("模型已就绪（{size_mb:.0} MiB），开始字幕后加载推理")),
+        }));
+        Ok(())
     }
 
     /// Unload the active model (emits `idle`; no model is loaded until the native engine is linked).

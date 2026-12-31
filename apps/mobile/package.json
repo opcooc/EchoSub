@@ -1,6 +1,6 @@
 {
   "name": "echosub-mobile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "LicenseRef-MITNC-1.0",
   "main": "expo-router/entry",

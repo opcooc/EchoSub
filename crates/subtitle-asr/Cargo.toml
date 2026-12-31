@@ -8,6 +8,9 @@ authors.workspace = true
 [dependencies]
 subtitle-protocol = { path = "../subtitle-protocol" }
 serde = { workspace = true }
+serde_json = { workspace = true }
+tinyasr = "0.1.0"
+flate2 = "1"
 
 [features]
 default = []

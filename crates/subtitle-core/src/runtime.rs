@@ -18,7 +18,14 @@
 //! runtime.stop().await?;
 //! ```
 
+use std::path::PathBuf;
+#[cfg(not(any(test, feature = "test-support")))]
+use subtitle_asr::AsrEngine;
+#[cfg(not(any(test, feature = "test-support")))]
+use subtitle_audio::AudioSource;
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(any(test, feature = "test-support")))]
+use std::sync::mpsc;
 use std::sync::{Arc, RwLock};
 #[cfg(any(test, feature = "test-support"))]
 use std::time::{Duration, Instant};
@@ -40,7 +47,6 @@ use crate::debounce::SubtitleDebouncer;
 use crate::test_support::DemoDriver;
 use crate::events::{AppEvent, EventBus};
 use crate::metrics::MetricsCollector;
-#[cfg(any(test, feature = "test-support"))]
 use crate::pipeline::Pipeline;
 
 /// Default partial-subtitle debounce interval (architecture §4.6: 150–250 ms).
@@ -56,6 +62,24 @@ pub const MOCK_MODEL_ID: &str = "mock:hy-mt3-streamrevise";
 #[cfg(any(test, feature = "test-support"))]
 pub const RUNTIME_TICK_MS: u64 = 100;
 
+/// Native engine configuration resolved by the host shell (model files +
+/// runtime executables). Supplied before starting real capture.
+#[derive(Clone, Debug)]
+pub struct EngineRuntimeConfig {
+    /// Directory containing downloaded models (`*.gguf`, `tinylid.bin.gz`).
+    pub models_dir: PathBuf,
+    /// Selected local MT model file (Hy-MT3 GGUF).
+    pub mt_model_path: Option<PathBuf>,
+    /// `audio.cpp` CLI executable used for TinyASR GGUF transcription.
+    pub audio_cpp_cli: Option<PathBuf>,
+    /// `llama-server` executable used for local Hy-MT3 translation.
+    pub llama_server: Option<PathBuf>,
+    /// Selected local model id reported in engine status.
+    pub local_model_id: String,
+    /// Worker threads for ASR/MT inference.
+    pub threads: usize,
+}
+
 struct Shared {
     bus: EventBus,
     metrics: Arc<MetricsCollector>,
@@ -64,6 +88,7 @@ struct Shared {
     detected_lang: RwLock<Option<DetectedLang>>,
     paused: AtomicBool,
     debounce_ms: RwLock<u64>,
+    engine_config: RwLock<Option<EngineRuntimeConfig>>,
 }
 
 impl Shared {
@@ -71,7 +96,16 @@ impl Shared {
         #[cfg(any(test, feature = "test-support"))]
         let (backend, model_id) = (Some("mock".to_string()), Some(MOCK_MODEL_ID.to_string()));
         #[cfg(not(any(test, feature = "test-support")))]
-        let (backend, model_id) = (None, None);
+        let (backend, model_id) = {
+            let cfg = self.engine_config.read().unwrap();
+            match cfg.as_ref() {
+                Some(c) => (
+                    Some("tinyasr+llama.cpp".to_string()),
+                    (!c.local_model_id.is_empty()).then(|| c.local_model_id.clone()),
+                ),
+                None => (None, None),
+            }
+        };
         self.bus.emit(AppEvent::EngineStatus(EngineStatus {
             state,
             backend,
@@ -86,26 +120,39 @@ impl Shared {
             .emit(AppEvent::EngineStatus(EngineStatus::new(EngineState::Idle)));
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    fn update_detected_lang(&self, code: &str, confidence: f32) {
+    fn emit_detected_lang(&self, code: &str, confidence: f32, pack_available: bool) {
         let mut guard = self.detected_lang.write().unwrap();
-        let changed = guard.as_ref().map(|d| d.lang != code).unwrap_or(true);
+        let changed = guard
+            .as_ref()
+            .map(|d| d.lang != code || d.pack_available != pack_available)
+            .unwrap_or(true);
         if changed {
             let ev = DetectedLang {
                 lang: code.to_string(),
                 confidence,
-                pack_available: true,
+                pack_available,
             };
             *guard = Some(ev.clone());
             drop(guard);
             self.bus.emit(AppEvent::DetectedLang(ev));
         }
     }
+
+    #[cfg(any(test, feature = "test-support"))]
+    fn update_detected_lang(&self, code: &str, confidence: f32) {
+        self.emit_detected_lang(code, confidence, true);
+    }
+}
+
+#[cfg_attr(not(any(test, feature = "test-support")), allow(dead_code))]
+enum RuntimeJoin {
+    Tokio(JoinHandle<()>),
+    Thread(std::thread::JoinHandle<()>),
 }
 
 struct RuntimeHandle {
     cancel: CancellationToken,
-    join: JoinHandle<()>,
+    join: RuntimeJoin,
 }
 
 /// UI-independent runtime facade. Cloneable handles are not needed: wrap in
@@ -150,6 +197,7 @@ impl CoreRuntime {
                 detected_lang: RwLock::new(None),
                 paused: AtomicBool::new(false),
                 debounce_ms: RwLock::new(DEFAULT_DEBOUNCE_MS),
+                engine_config: RwLock::new(None),
             }),
             handle: AsyncMutex::new(None),
             running: AtomicBool::new(false),
@@ -230,6 +278,11 @@ impl CoreRuntime {
         self.shared.metrics.clone()
     }
 
+    /// Configure the native inference engines used by production `start()`.
+    pub fn set_engine_config(&self, cfg: EngineRuntimeConfig) {
+        *self.shared.engine_config.write().unwrap() = Some(cfg);
+    }
+
     /// Subscribe to the broadcast event bus. Subscribe before [`start`](Self::start)
     /// to receive the initial `engine_status` events.
     pub fn subscribe(&self) -> broadcast::Receiver<AppEvent> {
@@ -267,16 +320,171 @@ impl CoreRuntime {
 
         #[cfg(not(any(test, feature = "test-support")))]
         {
-            let message = "实时字幕引擎尚未接入：音频采集（WASAPI / CoreAudio / Android）与本地推理（TinyASR / llama.cpp）原生绑定未链接，无法开始实时字幕。";
-            let _ = &cfg;
-            self.shared.bus.emit(AppEvent::EngineStatus(EngineStatus {
-                state: EngineState::Error,
-                backend: None,
-                vram_mb: None,
-                model_id: None,
-                message: Some(message.to_string()),
-            }));
-            return Err(ApiError::Engine(message.to_string()));
+            let mut guard = self.handle.lock().await;
+            if self.running.load(Ordering::SeqCst) {
+                return Err(ApiError::Invalid("capture is already running".into()));
+            }
+            let engine_cfg = self
+                .shared
+                .engine_config
+                .read()
+                .unwrap()
+                .clone()
+                .ok_or_else(|| ApiError::Engine("未配置本地推理引擎（模型与运行时库缺失）".into()))?;
+            let target = self.target_lang();
+            let source_lang = self.source_lang();
+
+            self.shared
+                .emit_status(EngineState::Loading, Some("加载 TinyLID / TinyASR / Hy-MT3 模型"));
+
+            let build = {
+                let engine_cfg = engine_cfg.clone();
+                let source_lang = source_lang.clone();
+                let target = target.clone();
+                let metrics = self.shared.metrics.clone();
+                tokio::task::spawn_blocking(move || -> Result<Pipeline, ApiError> {
+                    let cli = engine_cfg
+                        .audio_cpp_cli
+                        .clone()
+                        .filter(|p| p.is_file())
+                        .ok_or_else(|| ApiError::Engine("未找到 audio.cpp 运行时 audiocpp_cli.exe（请检查 runtime/audiocpp）".to_string()))?;
+                    let models_dir = engine_cfg.models_dir.clone();
+                    if !models_dir.is_dir() {
+                        return Err(ApiError::Engine(format!("模型目录不存在：{}", models_dir.display())));
+                    }
+                    let mt_path = engine_cfg
+                        .mt_model_path
+                        .clone()
+                        .filter(|p| p.is_file())
+                        .ok_or_else(|| ApiError::Engine("未找到已激活的本地翻译模型文件（请先下载并激活 Hy-MT3）".to_string()))?;
+                    let llama_server = engine_cfg
+                        .llama_server
+                        .clone()
+                        .filter(|p| p.is_file())
+                        .ok_or_else(|| ApiError::Engine("未找到 llama-server 运行时（请检查 runtime/llama）".to_string()))?;
+                    let threads = engine_cfg.threads.max(1);
+                    let translator = subtitle_mt::LlamaCppTranslator::load(
+                        subtitle_mt::LlamaCppConfig {
+                            model_path: mt_path,
+                            server_exe: llama_server,
+                            threads,
+                            backend: "cpu".to_string(),
+                            ..Default::default()
+                        },
+                    )?;
+                    let asr_cfg = subtitle_asr::AsrConfig {
+                        engine: "tinyasr".to_string(),
+                        source_lang: source_lang.clone(),
+                        model_id: None,
+                        model_path: Some(models_dir.to_string_lossy().to_string()),
+                        sample_rate: 16_000,
+                    };
+                    let mut their = subtitle_asr::TinyAsrEngine::from_paths(
+                        cli.clone(),
+                        models_dir.clone(),
+                        source_lang.clone(),
+                        threads,
+                    )?;
+                    their.load(&asr_cfg)?;
+                    let mut mine = subtitle_asr::TinyAsrEngine::from_paths(
+                        cli,
+                        models_dir,
+                        source_lang.clone(),
+                        threads,
+                    )?;
+                    mine.load(&asr_cfg)?;
+                    let mut pipeline = Pipeline::with_engines(
+                        target,
+                        Box::new(their),
+                        Box::new(mine),
+                        Box::new(translator),
+                        metrics,
+                    );
+                    pipeline.set_source_lang(source_lang);
+                    Ok(pipeline)
+                })
+            };
+
+            let pipeline = match build.await {
+                Ok(Ok(p)) => p,
+                Ok(Err(e)) => {
+                    let msg = e.to_string();
+                    self.shared.emit_status(EngineState::Error, Some(&msg));
+                    return Err(e);
+                }
+                Err(e) => {
+                    let msg = format!("推理引擎初始化失败：{e}");
+                    self.shared.emit_status(EngineState::Error, Some(&msg));
+                    return Err(ApiError::Engine(msg));
+                }
+            };
+
+            let (tx_out, rx_out) = mpsc::channel::<subtitle_audio::AudioChunk>();
+            let (tx_mic, rx_mic) = mpsc::channel::<subtitle_audio::AudioChunk>();
+            let mut captures: Vec<Box<dyn subtitle_audio::AudioSource>> = Vec::new();
+            let mut out_rx = None;
+            let mut mic_rx = None;
+
+            if cfg.output_enabled {
+                let started = if let Some(path) = std::env::var_os("ECHOSUB_AUDIO_FILE") {
+                    let mut cap = subtitle_audio::WavFileAudioSource::new(PathBuf::from(path));
+                    cap.start(tx_out).map(|()| {
+                        captures.push(Box::new(cap));
+                        out_rx = Some(rx_out);
+                    })
+                } else {
+                    let mut cap = subtitle_audio::WasapiLoopbackCapture::new(
+                        cfg.output_device.clone(),
+                        cfg.output_app.clone(),
+                    );
+                    cap.start(tx_out).map(|()| {
+                        captures.push(Box::new(cap));
+                        out_rx = Some(rx_out);
+                    })
+                };
+                if let Err(e) = started {
+                    let msg = e.to_string();
+                    self.shared.emit_status(EngineState::Error, Some(&msg));
+                    return Err(e);
+                }
+            }
+            if cfg.mic_enabled {
+                let mut cap = subtitle_audio::WasapiMicCapture::new(cfg.mic_device.clone());
+                if let Err(e) = cap.start(tx_mic).map(|()| {
+                    captures.push(Box::new(cap));
+                    mic_rx = Some(rx_mic);
+                }) {
+                    for c in captures.iter_mut() {
+                        c.stop();
+                    }
+                    let msg = e.to_string();
+                    self.shared.emit_status(EngineState::Error, Some(&msg));
+                    return Err(e);
+                }
+            }
+
+            self.shared.paused.store(false, Ordering::SeqCst);
+            *self.shared.detected_lang.write().unwrap() = None;
+            self.shared.metrics.set_backend(Some("tinyasr+llama.cpp"));
+            self.shared.metrics.set_vram_mb(None);
+            *self.cfg.write().unwrap() = Some(cfg.clone());
+
+            let cancel = CancellationToken::new();
+            let token = cancel.clone();
+            let shared = self.shared.clone();
+            let join = std::thread::Builder::new()
+                .name("echosub-pipeline".to_string())
+                .spawn(move || {
+                    run_real_pipeline(shared, pipeline, captures, out_rx, mic_rx, target, source_lang, token);
+                })
+                .map_err(|e| ApiError::Engine(format!("启动字幕管线线程失败：{e}")))?;
+            *guard = Some(RuntimeHandle {
+                cancel,
+                join: RuntimeJoin::Thread(join),
+            });
+            self.running.store(true, Ordering::SeqCst);
+            self.shared.emit_status(EngineState::Running, None);
+            Ok(())
         }
 
         #[cfg(any(test, feature = "test-support"))]
@@ -308,7 +516,10 @@ impl CoreRuntime {
         let join = tokio::spawn(async move {
             run_pipeline(shared, cfg, target, source_lang, debounce_ms, token).await;
         });
-        *guard = Some(RuntimeHandle { cancel, join });
+        *guard = Some(RuntimeHandle {
+            cancel,
+            join: RuntimeJoin::Tokio(join),
+        });
         self.running.store(true, Ordering::SeqCst);
         self.shared.emit_status(EngineState::Running, None);
         Ok(())
@@ -321,7 +532,17 @@ impl CoreRuntime {
         let handle = self.handle.lock().await.take();
         if let Some(handle) = handle {
             handle.cancel.cancel();
-            let _ = handle.join.await;
+            match handle.join {
+                RuntimeJoin::Tokio(join) => {
+                    let _ = join.await;
+                }
+                RuntimeJoin::Thread(join) => {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        let _ = join.join();
+                    })
+                    .await;
+                }
+            }
             self.running.store(false, Ordering::SeqCst);
             self.shared.paused.store(false, Ordering::SeqCst);
             self.shared.metrics.set_backend(None);
@@ -473,6 +694,136 @@ async fn run_pipeline(
             }
         }
     }
+}
+
+
+#[cfg(not(any(test, feature = "test-support")))]
+fn speaker_source(speaker: subtitle_protocol::Speaker) -> &'static str {
+    match speaker {
+        subtitle_protocol::Speaker::Their => "output",
+        subtitle_protocol::Speaker::Mine => "mic",
+    }
+}
+
+#[cfg(not(any(test, feature = "test-support")))]
+#[allow(clippy::too_many_arguments)]
+fn run_real_pipeline(
+    shared: Arc<Shared>,
+    mut pipeline: Pipeline,
+    mut captures: Vec<Box<dyn subtitle_audio::AudioSource>>,
+    out_rx: Option<mpsc::Receiver<subtitle_audio::AudioChunk>>,
+    mic_rx: Option<mpsc::Receiver<subtitle_audio::AudioChunk>>,
+    mut target: Lang,
+    mut source_lang: Option<String>,
+    token: CancellationToken,
+) {
+    use std::time::{Duration, Instant};
+    use subtitle_protocol::{AudioLevelEvent, Speaker, ToastEvent};
+
+    let mut last_level_emit = Instant::now();
+    let mut last_lang: Option<(String, bool)> = None;
+
+    loop {
+        if token.is_cancelled() {
+            break;
+        }
+        if shared.paused.load(Ordering::SeqCst) {
+            if let Some(rx) = &out_rx {
+                while rx.try_recv().is_ok() {}
+            }
+            if let Some(rx) = &mic_rx {
+                while rx.try_recv().is_ok() {}
+            }
+            std::thread::sleep(Duration::from_millis(15));
+            continue;
+        }
+
+        let latest_target = shared.target_lang.read().unwrap().clone();
+        if latest_target != target {
+            target = latest_target;
+            pipeline.set_target_lang(target.clone());
+        }
+        let latest_source = shared.source_lang.read().unwrap().clone();
+        if latest_source != source_lang {
+            source_lang = latest_source;
+            pipeline.set_source_lang(source_lang.clone());
+        }
+
+        let mut any = false;
+        let lanes: [(Speaker, &Option<mpsc::Receiver<subtitle_audio::AudioChunk>>); 2] = [
+            (Speaker::Their, &out_rx),
+            (Speaker::Mine, &mic_rx),
+        ];
+        for (speaker, rx_opt) in lanes {
+            let Some(rx) = rx_opt else { continue };
+            // Drain queued chunks. Keep up to 5 s of audio so a blocking partial
+            // inference never drops the tail of a short utterance; only an
+            // extreme backlog is trimmed.
+            let mut queued = Vec::new();
+            loop {
+                match rx.try_recv() {
+                    Ok(chunk) => queued.push(chunk),
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => break,
+                }
+            }
+            if queued.len() > 250 {
+                queued.drain(..queued.len() - 250);
+            }
+            for chunk in queued {
+                if token.is_cancelled() || shared.paused.load(Ordering::SeqCst) {
+                    break;
+                }
+                any = true;
+                if last_level_emit.elapsed() >= Duration::from_millis(50) {
+                    last_level_emit = Instant::now();
+                    let level = subtitle_audio::rms(&chunk.samples).clamp(0.0, 1.0);
+                    shared.bus.emit(AppEvent::AudioLevel(AudioLevelEvent {
+                        source: speaker_source(speaker).to_string(),
+                        level,
+                    }));
+                }
+                match pipeline.feed(speaker, &chunk.samples, Instant::now()) {
+                    Ok(subs) => {
+                        for sub in subs {
+                            shared.bus.emit(AppEvent::Subtitle(sub));
+                        }
+                    }
+                    Err(err) => {
+                        shared.bus.emit(AppEvent::Toast(ToastEvent {
+                            level: "error".into(),
+                            title: "字幕翻译失败".into(),
+                            message: Some(err.to_string()),
+                        }));
+                    }
+                }
+            }
+        }
+
+        if let Some((code, conf, pack_available)) = pipeline.detected_language() {
+            let key = (code.clone(), pack_available);
+            if last_lang.as_ref() != Some(&key) {
+                last_lang = Some(key);
+                shared.emit_detected_lang(&code, conf, pack_available);
+            }
+        }
+
+        if !any {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    for speaker in [Speaker::Their, Speaker::Mine] {
+        if let Ok(subs) = pipeline.finish(speaker) {
+            for sub in subs {
+                shared.bus.emit(AppEvent::Subtitle(sub));
+            }
+        }
+    }
+    for c in captures.iter_mut() {
+        c.stop();
+    }
+    shared.metrics.set_backend(None);
 }
 
 #[cfg(test)]

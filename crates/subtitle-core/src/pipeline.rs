@@ -138,6 +138,14 @@ impl Pipeline {
         self.source_lang.as_deref()
     }
 
+    /// Latest VAD-gated language detection from either ASR lane:
+    /// `(code, confidence, language_pack_available)`.
+    pub fn detected_language(&self) -> Option<(String, f32, bool)> {
+        self.asr[0]
+            .detected_language()
+            .or_else(|| self.asr[1].detected_language())
+    }
+
     /// Access the revision chain (history, live translations).
     pub fn chain(&self) -> &RevisionChain {
         &self.chain
@@ -184,6 +192,7 @@ impl Pipeline {
         speaker: Speaker,
         hyps: Vec<AsrHypothesis>,
     ) -> Result<Vec<Subtitle>, ApiError> {
+        let idx = speaker.index();
         let mut out = Vec::with_capacity(hyps.len());
         for hyp in hyps {
             if hyp.text.trim().is_empty() {
@@ -192,6 +201,9 @@ impl Pipeline {
             let mut had_previous = false;
             let mut latency_ms = 0.0f32;
             let translator = &mut self.translator;
+            let engine_lang = self.asr[idx]
+                .detected_language()
+                .map(|(code, _, _)| code);
             let mut translate = |req: &TranslateReq| -> Result<String, ApiError> {
                 had_previous = req
                     .previous_translation
@@ -217,7 +229,9 @@ impl Pipeline {
             sub.latency_ms = Some(latency_ms.round().max(0.0) as u64);
             sub.lang = Some(match &self.source_lang {
                 Some(code) => code.clone(),
-                None => detect_language(&sub.source).to_string(),
+                None => engine_lang
+                    .clone()
+                    .unwrap_or_else(|| detect_language(&sub.source).to_string()),
             });
             out.push(sub);
         }
